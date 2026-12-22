@@ -1,0 +1,3 @@
+# Network of desktop-hdd-stats and its PostgreSQL for Podman (Quadlet, rootful).
+[Network]
+NetworkName=hddstats

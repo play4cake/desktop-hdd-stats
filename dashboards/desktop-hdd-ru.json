@@ -1,0 +1,3350 @@
+{
+ "uid": "desktop-hdd-ru",
+ "title": "Диски ПК (SMART)",
+ "tags": [
+  "desktop-hdd-stats",
+  "smart",
+  "disks"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "editable": true,
+ "graphTooltip": 1,
+ "refresh": "5m",
+ "time": {
+  "from": "now-7d",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "ds_prom",
+    "label": "Prometheus",
+    "type": "datasource",
+    "query": "prometheus",
+    "refresh": 1,
+    "current": {},
+    "hide": 0
+   },
+   {
+    "name": "ds_pg",
+    "label": "PostgreSQL",
+    "type": "datasource",
+    "query": "grafana-postgresql-datasource",
+    "refresh": 1,
+    "current": {},
+    "hide": 0
+   },
+   {
+    "name": "host",
+    "label": "ПК",
+    "type": "query",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "${ds_pg}"
+    },
+    "refresh": 1,
+    "multi": true,
+    "includeAll": true,
+    "current": {
+     "selected": true,
+     "text": [
+      "All"
+     ],
+     "value": [
+      "$__all"
+     ]
+    },
+    "query": "SELECT name FROM hosts ORDER BY 1",
+    "definition": "SELECT name FROM hosts ORDER BY 1",
+    "sort": 1
+   },
+   {
+    "name": "tz",
+    "label": "Часовой пояс",
+    "type": "textbox",
+    "query": "UTC",
+    "current": {
+     "text": "UTC",
+     "value": "UTC"
+    },
+    "hide": 0
+   }
+  ]
+ },
+ "annotations": {
+  "list": [
+   {
+    "name": "Проблемы с дисками",
+    "datasource": {
+     "type": "grafana-postgresql-datasource",
+     "uid": "${ds_pg}"
+    },
+    "enable": true,
+    "iconColor": "#E02F44",
+    "target": {
+     "rawQuery": true,
+     "format": "table",
+     "editorMode": "code",
+     "rawSql": "SELECT e.ts AS time, h.name || ': ' || e.message AS text, e.severity AS tags FROM events e LEFT JOIN hosts h ON h.id = e.host_id WHERE $__timeFilter(e.ts) AND e.severity <> 'info' AND (h.name IN ($host) OR h.name IS NULL)"
+    }
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "row",
+   "title": "Сервис (desktop-hdd-stats)",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "Приём отчётов",
+   "description": "Prometheus забирает /metrics сервиса, а сам сервис видит базу и его поток Telegram жив",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds_prom}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 0,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${ds_prom}"
+     },
+     "expr": "min(up{job=\"desktop-hdd-stats\"}) * min(desktop_hdd_stats_up{job=\"desktop-hdd-stats\"})",
+     "legendFormat": "",
+     "refId": "A",
+     "range": false,
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#E02F44",
+        "value": null
+       },
+       {
+        "color": "#56A64B",
+        "value": 1
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "OFFLINE",
+         "color": "#E02F44",
+         "index": 0
+        },
+        "1": {
+         "text": "ONLINE",
+         "color": "#56A64B",
+         "index": 1
+        }
+       }
+      }
+     ],
+     "noValue": "OFFLINE"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "ПК в сети",
+   "description": "Отчёт моложе 25 минут (агент шлёт раз в 10 мин)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds_prom}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 3,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${ds_prom}"
+     },
+     "expr": "sum(desktop_hdd_host_online{job=\"desktop-hdd-stats\"})",
+     "legendFormat": "",
+     "refId": "A",
+     "range": false,
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "Отчётов за 24 ч",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds_prom}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 6,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${ds_prom}"
+     },
+     "expr": "sum(increase(desktop_hdd_reports_total{job=\"desktop-hdd-stats\"}[24h]))",
+     "legendFormat": "",
+     "refId": "A",
+     "range": false,
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56A64B",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 5,
+   "type": "stat",
+   "title": "Отклонено за 24 ч",
+   "description": "Неверный ключ, частые запросы, испорченный отчёт, база недоступна (по причинам - график ниже)",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds_prom}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 9,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${ds_prom}"
+     },
+     "expr": "sum(increase(desktop_hdd_stats_requests_total{job=\"desktop-hdd-stats\", result!~\"ok|duplicate\"}[24h]))",
+     "legendFormat": "",
+     "refId": "A",
+     "range": false,
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56A64B",
+        "value": null
+       },
+       {
+        "color": "#FF9830",
+        "value": 1
+       },
+       {
+        "color": "#E02F44",
+        "value": 20
+       }
+      ]
+     },
+     "decimals": 0,
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 6,
+   "type": "stat",
+   "title": "Telegram: в очереди",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds_prom}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 12,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${ds_prom}"
+     },
+     "expr": "desktop_hdd_stats_notifications{job=\"desktop-hdd-stats\", state=\"pending\"}",
+     "legendFormat": "",
+     "refId": "A",
+     "range": false,
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56A64B",
+        "value": null
+       },
+       {
+        "color": "#FF9830",
+        "value": 1
+       },
+       {
+        "color": "#E02F44",
+        "value": 10
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 7,
+   "type": "stat",
+   "title": "Telegram: не отправлено",
+   "description": "Сдались после 20 попыток или Telegram отказал навсегда",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds_prom}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 15,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${ds_prom}"
+     },
+     "expr": "desktop_hdd_stats_notifications{job=\"desktop-hdd-stats\", state=\"failed\"}",
+     "legendFormat": "",
+     "refId": "A",
+     "range": false,
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56A64B",
+        "value": null
+       },
+       {
+        "color": "#E02F44",
+        "value": 1
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 8,
+   "type": "stat",
+   "title": "Работает",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds_prom}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 18,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${ds_prom}"
+     },
+     "expr": "desktop_hdd_stats_uptime_seconds{job=\"desktop-hdd-stats\"}",
+     "legendFormat": "",
+     "refId": "A",
+     "range": false,
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 9,
+   "type": "stat",
+   "title": "Версия",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds_prom}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 21,
+    "y": 1
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${ds_prom}"
+     },
+     "expr": "desktop_hdd_stats_info{job=\"desktop-hdd-stats\"}",
+     "legendFormat": "{{version}}",
+     "refId": "A",
+     "range": false,
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#A352CC",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "name",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 10,
+   "type": "stat",
+   "title": "Дисков",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 0,
+    "y": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT count(*) FROM disks d JOIN hosts h ON h.id = d.host_id WHERE h.name IN ($host)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 11,
+   "type": "stat",
+   "title": "С плохими секторами",
+   "description": "Переназначенные (5), ожидающие (197), неисправимые (198) сектора или ошибки носителя NVMe больше нуля",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 3,
+    "y": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT count(*) FROM disks d JOIN hosts h ON h.id = d.host_id WHERE h.name IN ($host) AND (coalesce(d.realloc, 0) + coalesce(d.pending, 0) + coalesce(d.offline_unc, 0) + coalesce(d.nvme_media_errors, 0)) > 0"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56A64B",
+        "value": null
+       },
+       {
+        "color": "#E02F44",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 12,
+   "type": "stat",
+   "title": "SMART FAILED",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 6,
+    "y": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT count(*) FROM disks d JOIN hosts h ON h.id = d.host_id WHERE h.name IN ($host) AND d.smart_passed = false"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56A64B",
+        "value": null
+       },
+       {
+        "color": "#E02F44",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 13,
+   "type": "stat",
+   "title": "Пропавших дисков",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 9,
+    "y": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT count(*) FROM disks d JOIN hosts h ON h.id = d.host_id WHERE h.name IN ($host) AND d.missing_count >= 2"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56A64B",
+        "value": null
+       },
+       {
+        "color": "#FF9830",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 14,
+   "type": "stat",
+   "title": "Самый горячий сейчас",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 12,
+    "y": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT max(d.temperature) FROM disks d JOIN hosts h ON h.id = d.host_id WHERE h.name IN ($host) AND d.last_data_at > now() - interval '25 minutes' AND NOT d.standby"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "celsius",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56A64B",
+        "value": null
+       },
+       {
+        "color": "#F2CC0C",
+        "value": 45
+       },
+       {
+        "color": "#FF9830",
+        "value": 50
+       },
+       {
+        "color": "#E02F44",
+        "value": 55
+       }
+      ]
+     },
+     "noValue": "ПК выключены"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 15,
+   "type": "stat",
+   "title": "Проблем за 7 дней",
+   "description": "События warning/critical (они же ушли в Telegram)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 15,
+    "y": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT count(*) FROM events e JOIN hosts h ON h.id = e.host_id WHERE h.name IN ($host) AND e.severity IN ('warning', 'critical') AND e.ts > now() - interval '7 days'"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56A64B",
+        "value": null
+       },
+       {
+        "color": "#FF9830",
+        "value": 1
+       },
+       {
+        "color": "#E02F44",
+        "value": 5
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 16,
+   "type": "stat",
+   "title": "Последний самотест",
+   "description": "Сколько прошло с последнего запуска короткого самотеста агентом (раз в 7 дней при включении ПК)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 18,
+    "y": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT extract(epoch FROM now() - max(r.started_at)) FROM selftest_runs r JOIN hosts h ON h.id = r.host_id WHERE h.name IN ($host)"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56A64B",
+        "value": null
+       },
+       {
+        "color": "#FF9830",
+        "value": 691200
+       },
+       {
+        "color": "#E02F44",
+        "value": 1296000
+       }
+      ]
+     },
+     "decimals": 0,
+     "noValue": "ещё не было"
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 17,
+   "type": "stat",
+   "title": "Самотестов с замечаниями (30 дн)",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 4,
+    "w": 3,
+    "x": 21,
+    "y": 5
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT count(*) FROM selftest_runs r JOIN hosts h ON h.id = r.host_id WHERE h.name IN ($host) AND r.problems > 0 AND r.started_at > now() - interval '30 days'"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56A64B",
+        "value": null
+       },
+       {
+        "color": "#FF9830",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "justifyMode": "center",
+    "textMode": "value",
+    "wideLayout": true,
+    "showPercentChange": false,
+    "orientation": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "",
+     "values": false
+    }
+   }
+  },
+  {
+   "id": 18,
+   "type": "row",
+   "title": "ПК: состояние, железо, включения",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 9
+   }
+  },
+  {
+   "id": 19,
+   "type": "table",
+   "title": "ПК",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 6,
+    "w": 24,
+    "x": 0,
+    "y": 10
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT h.name AS \"ПК\",\n  CASE WHEN h.last_report_at > now() - interval '25 minutes' THEN 1 ELSE 0 END AS \"в сети\",\n  h.last_report_at AS \"последний отчёт\",\n  b.booted_at AS \"включён\",\n  CASE WHEN h.last_report_at > now() - interval '25 minutes' THEN extract(epoch FROM now() - b.booted_at) END AS \"работает\",\n  (SELECT count(*) FROM boots x WHERE x.host_id = h.id AND x.booted_at > now() - interval '7 days') AS \"включений за 7 дн\",\n  (SELECT count(*) FROM disks d WHERE d.host_id = h.id) AS \"Дисков\",\n  h.info->>'os' AS \"ОС\", h.info->>'kernel' AS \"ядро\", h.info->>'board' AS \"плата\",\n  concat_ws(' · ', h.info->>'bios', h.info->>'bios_date') AS \"BIOS\",\n  h.info->>'cpu' AS \"процессор\", round((h.info->>'mem_bytes')::numeric / 1073741824) AS \"ОЗУ, ГиБ\",\n  h.agent_version AS \"агент\"\nFROM hosts h LEFT JOIN LATERAL (SELECT booted_at FROM boots WHERE host_id = h.id ORDER BY booted_at DESC LIMIT 1) b ON true\nWHERE h.name IN ($host) ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "filterable": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "в сети"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "1": {
+            "text": "в сети",
+            "color": "#56A64B",
+            "index": 0
+           },
+           "0": {
+            "text": "выключен",
+            "color": "#8e8e8e",
+            "index": 1
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "последний отчёт"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeFromNow"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "включён"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsLocal"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "работает"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "s"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 20,
+   "type": "timeseries",
+   "title": "Время работы ПК по дням, ч",
+   "description": "Сеанс = от включения до последнего отчёта агента (точность ~10 мин); сутки - по часовому поясу переменной tz",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 16
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "WITH days AS (\n  SELECT (dl AT TIME ZONE '$tz') AS d0, ((dl + interval '1 day') AT TIME ZONE '$tz') AS d1\n  FROM generate_series(date_trunc('day', $__timeFrom()::timestamptz AT TIME ZONE '$tz'),\n                       $__timeTo()::timestamptz AT TIME ZONE '$tz', interval '1 day') AS dl)\nSELECT days.d0 AS time, h.name AS metric,\n  round(sum(extract(epoch FROM LEAST(b.last_report_at, days.d1) - GREATEST(b.booted_at, days.d0)))::numeric / 3600, 1) AS \"часов\"\nFROM days JOIN boots b ON b.booted_at < days.d1 AND b.last_report_at > days.d0\nJOIN hosts h ON h.id = b.host_id WHERE h.name IN ($host) GROUP BY 1, 2 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "h",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 80,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "lineInterpolation": "linear",
+      "spanNulls": false,
+      "insertNulls": false,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "barAlignment": 0,
+      "axisSoftMin": 0
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 21,
+   "type": "timeseries",
+   "title": "Включений по дням",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 16
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT $__timeGroupAlias(b.booted_at, '1d'), h.name AS metric, count(*) AS \"включений\" FROM boots b JOIN hosts h ON h.id = b.host_id WHERE $__timeFilter(b.booted_at) AND h.name IN ($host) GROUP BY 1, 2 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 80,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "lineInterpolation": "linear",
+      "spanNulls": false,
+      "insertNulls": false,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "barAlignment": 0,
+      "axisSoftMin": 0
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 22,
+   "type": "table",
+   "title": "Сеансы (последние 50 за период)",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 24,
+    "x": 0,
+    "y": 24
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT h.name AS \"ПК\", b.booted_at AS \"включён\",\n  b.last_report_at AS \"последний отчёт\",\n  extract(epoch FROM b.last_report_at - b.booted_at) AS \"длительность\",\n  CASE WHEN b.last_report_at > now() - interval '25 minutes' AND b.id = (SELECT id FROM boots z WHERE z.host_id = h.id ORDER BY booted_at DESC LIMIT 1)\n       THEN 'идёт' ELSE 'завершён' END AS \"сеанс\",\n  b.reports AS \"отчётов\", b.info->>'kernel' AS \"ядро\", b.info->>'os' AS \"ОС\"\nFROM boots b JOIN hosts h ON h.id = b.host_id\nWHERE h.name IN ($host) AND b.last_report_at > $__timeFrom()::timestamptz ORDER BY b.booted_at DESC LIMIT 50"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "filterable": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "включён"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsLocal"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "последний отчёт"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsLocal"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "длительность"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "s"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "сеанс"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "идёт": {
+            "text": "идёт",
+            "color": "#56A64B",
+            "index": 0
+           },
+           "завершён": {
+            "text": "завершён",
+            "color": "#8e8e8e",
+            "index": 1
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 23,
+   "type": "row",
+   "title": "Диски: последнее состояние SMART",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 31
+   }
+  },
+  {
+   "id": 24,
+   "type": "table",
+   "title": "Дисков",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 10,
+    "w": 24,
+    "x": 0,
+    "y": 32
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT h.name AS \"ПК\", d.device AS \"диск\",\n  d.model AS \"модель\", d.serial AS \"серийный №\", d.size_bytes AS \"объём\",\n  CASE WHEN d.protocol = 'NVMe' THEN 'NVMe' WHEN d.rotation_rate = 0 THEN 'SSD' ELSE 'HDD' END AS \"тип\",\n  CASE WHEN d.missing_count >= 2 THEN 'gone' WHEN d.last_data_at IS NULL OR d.last_data_at < now() - interval '25 minutes' THEN 'nodata'\n       WHEN d.standby THEN 'asleep' ELSE 'working' END AS \"состояние\",\n  CASE WHEN d.smart_passed THEN 'PASSED' WHEN d.smart_passed = false THEN 'FAILED' END AS \"SMART\",\n  d.temperature AS \"t°\", d.power_on_hours AS \"наработка\", d.power_cycles AS \"включений\",\n  d.realloc AS \"5 переназн.\", d.pending AS \"197 ожид.\", d.offline_unc AS \"198 неиспр.\",\n  d.reported_unc AS \"187\", d.crc AS \"199 CRC\", d.ata_errors AS \"журнал ошибок\",\n  d.load_cycles AS \"193 парковки\", d.spin_retry AS \"10 раскрутка\", d.percentage_used AS \"износ SSD\",\n  d.nvme_media_errors AS \"ошибки NVMe\", d.data_written_bytes AS \"записано\",\n  d.interface_speed AS \"интерфейс\",\n  CASE WHEN d.last_selftest_passed THEN '✅ ' WHEN d.last_selftest_passed = false THEN '❌ ' ELSE '' END\n    || coalesce(d.last_selftest_status, '—') AS \"последний самотест\",\n  CASE WHEN d.last_selftest_hours IS NOT NULL AND d.power_on_hours IS NOT NULL\n       THEN ((d.power_on_hours - d.last_selftest_hours) % 65536 + 65536) % 65536 END AS \"самотест, ч назад\",\n  d.last_data_at AS \"данные от\", d.firmware AS \"прошивка\"\nFROM disks d JOIN hosts h ON h.id = d.host_id WHERE h.name IN ($host) ORDER BY 1, 2"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "filterable": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "объём"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "decbytes"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "записано"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "decbytes"
+       },
+       {
+        "id": "decimals",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "наработка"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "h"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "t°"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#56A64B",
+           "value": null
+          },
+          {
+           "color": "#F2CC0C",
+           "value": 45
+          },
+          {
+           "color": "#FF9830",
+           "value": 50
+          },
+          {
+           "color": "#E02F44",
+           "value": 55
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "5 переназн."
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#56A64B",
+           "value": null
+          },
+          {
+           "color": "#E02F44",
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "197 ожид."
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#56A64B",
+           "value": null
+          },
+          {
+           "color": "#E02F44",
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "198 неиспр."
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#56A64B",
+           "value": null
+          },
+          {
+           "color": "#E02F44",
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "187"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "text",
+           "value": null
+          },
+          {
+           "color": "#FF9830",
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "199 CRC"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "text",
+           "value": null
+          },
+          {
+           "color": "#FF9830",
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "журнал ошибок"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "text",
+           "value": null
+          },
+          {
+           "color": "#FF9830",
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "ошибки NVMe"
+      },
+      "properties": [
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background",
+         "mode": "basic"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#56A64B",
+           "value": null
+          },
+          {
+           "color": "#E02F44",
+           "value": 1
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "износ SSD"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "percent"
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "#56A64B",
+           "value": null
+          },
+          {
+           "color": "#FF9830",
+           "value": 80
+          },
+          {
+           "color": "#E02F44",
+           "value": 90
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "SMART"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "PASSED": {
+            "text": "PASSED",
+            "color": "#56A64B",
+            "index": 0
+           },
+           "FAILED": {
+            "text": "FAILED",
+            "color": "#E02F44",
+            "index": 1
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "состояние"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "working": {
+            "text": "в работе",
+            "color": "#56A64B",
+            "index": 0
+           },
+           "asleep": {
+            "text": "💤 спит",
+            "color": "#3274D9",
+            "index": 1
+           },
+           "gone": {
+            "text": "❓ пропал",
+            "color": "#E02F44",
+            "index": 2
+           },
+           "nodata": {
+            "text": "ПК выключен",
+            "color": "#8e8e8e",
+            "index": 3
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "данные от"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeFromNow"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 25,
+   "type": "bargauge",
+   "title": "Температура сейчас (включённые ПК)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 24,
+    "x": 0,
+    "y": 42
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT h.name || ' ' || d.device || ' ' || coalesce(d.model, '') AS metric, d.temperature AS value FROM disks d JOIN hosts h ON h.id = d.host_id WHERE h.name IN ($host) AND d.last_data_at > now() - interval '25 minutes' AND NOT d.standby AND d.temperature IS NOT NULL ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "celsius",
+     "min": 15,
+     "max": 65,
+     "noValue": "ПК выключены",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "#56A64B",
+        "value": null
+       },
+       {
+        "color": "#F2CC0C",
+        "value": 45
+       },
+       {
+        "color": "#FF9830",
+        "value": 50
+       },
+       {
+        "color": "#E02F44",
+        "value": 55
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "orientation": "horizontal",
+    "displayMode": "gradient",
+    "showUnfilled": true,
+    "valueMode": "color",
+    "namePlacement": "left",
+    "sizing": "auto",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "fields": "/^value$/",
+     "values": true
+    }
+   }
+  },
+  {
+   "id": 26,
+   "type": "row",
+   "title": "История (точки - отчёты агента; разрыв линии - ПК выключен)",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 49
+   }
+  },
+  {
+   "id": 27,
+   "type": "timeseries",
+   "title": "Температура дисков",
+   "description": "Порог сообщения о перегреве - 55°, «снова норма» - 50°",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 9,
+    "w": 24,
+    "x": 0,
+    "y": 50
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT $__timeGroupAlias(s.ts, '10m'), h.name || ' ' || d.device || ' ' || coalesce(d.model, '') AS metric, max(s.temperature) AS \" \" FROM disk_samples s JOIN disks d ON d.id = s.disk_id JOIN hosts h ON h.id = s.host_id WHERE $__timeFilter(s.ts) AND h.name IN ($host) GROUP BY 1, 2 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "celsius",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 12,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "lineInterpolation": "smooth",
+      "spanNulls": false,
+      "insertNulls": 1800000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "barAlignment": 0
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "calcs": [
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 28,
+   "type": "timeseries",
+   "title": "Плохие сектора: 5 + 197 + 198 (только диски, где они есть)",
+   "description": "Рост - повод готовить замену диска. Сообщение в Telegram приходит при каждом росте",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 59
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT $__timeGroupAlias(s.ts, '1h'), h.name || ' ' || d.device || ' ' || coalesce(d.model, '') AS metric, max(coalesce(s.realloc, 0) + coalesce(s.pending, 0) + coalesce(s.offline_unc, 0)) AS \" \" FROM disk_samples s JOIN disks d ON d.id = s.disk_id JOIN hosts h ON h.id = s.host_id WHERE $__timeFilter(s.ts) AND h.name IN ($host) AND s.disk_id IN (SELECT disk_id FROM disk_samples WHERE coalesce(realloc, 0) + coalesce(pending, 0) + coalesce(offline_unc, 0) > 0) GROUP BY 1, 2 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 12,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "lineInterpolation": "smooth",
+      "spanNulls": false,
+      "insertNulls": 21600000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "barAlignment": 0,
+      "axisSoftMin": 0
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 0,
+     "noValue": "ни у одного диска ✅"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "calcs": [
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 29,
+   "type": "timeseries",
+   "title": "CRC-ошибки (199): кабель или порт",
+   "description": "Старое ненулевое значение без роста - не страшно; рост - менять кабель SATA или порт",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 59
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT $__timeGroupAlias(s.ts, '1h'), h.name || ' ' || d.device || ' ' || coalesce(d.model, '') AS metric, max(s.crc) AS \" \" FROM disk_samples s JOIN disks d ON d.id = s.disk_id JOIN hosts h ON h.id = s.host_id WHERE $__timeFilter(s.ts) AND h.name IN ($host) AND s.disk_id IN (SELECT disk_id FROM disk_samples WHERE crc > 0) GROUP BY 1, 2 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 12,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "lineInterpolation": "smooth",
+      "spanNulls": false,
+      "insertNulls": 21600000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "barAlignment": 0,
+      "axisSoftMin": 0
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 0,
+     "noValue": "ни у одного диска ✅"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "calcs": [
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 30,
+   "type": "timeseries",
+   "title": "Записано на SSD / NVMe",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 67
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT $__timeGroupAlias(s.ts, '1h'), h.name || ' ' || d.device || ' ' || coalesce(d.model, '') AS metric, max(s.data_written_bytes) AS \" \" FROM disk_samples s JOIN disks d ON d.id = s.disk_id JOIN hosts h ON h.id = s.host_id WHERE $__timeFilter(s.ts) AND h.name IN ($host) AND (d.rotation_rate = 0 OR d.protocol = 'NVMe') AND s.data_written_bytes IS NOT NULL GROUP BY 1, 2 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "decbytes",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 12,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "lineInterpolation": "smooth",
+      "spanNulls": false,
+      "insertNulls": 21600000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "barAlignment": 0
+     },
+     "color": {
+      "mode": "palette-classic"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "calcs": [
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 31,
+   "type": "timeseries",
+   "title": "Записей в журнале ошибок диска",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 67
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT $__timeGroupAlias(s.ts, '1h'), h.name || ' ' || d.device || ' ' || coalesce(d.model, '') AS metric, max(s.ata_errors) AS \" \" FROM disk_samples s JOIN disks d ON d.id = s.disk_id JOIN hosts h ON h.id = s.host_id WHERE $__timeFilter(s.ts) AND h.name IN ($host) AND s.disk_id IN (SELECT disk_id FROM disk_samples WHERE ata_errors > 0) GROUP BY 1, 2 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 2,
+      "fillOpacity": 12,
+      "gradientMode": "opacity",
+      "showPoints": "never",
+      "lineInterpolation": "smooth",
+      "spanNulls": false,
+      "insertNulls": 21600000,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "barAlignment": 0,
+      "axisSoftMin": 0
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 0,
+     "noValue": "журналы ошибок пусты ✅"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "calcs": [
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 32,
+   "type": "row",
+   "title": "Самотесты (короткий раз в 7 дней при включении ПК; NVMe по умолчанию не тестируется)",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 75
+   }
+  },
+  {
+   "id": 33,
+   "type": "table",
+   "title": "Запуски агентом",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 76
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT r.started_at AS \"начат\", h.name AS \"ПК\",\n  CASE WHEN r.kind = 'short' THEN 'короткий' ELSE r.kind END AS \"тест\",\n  CASE WHEN r.finished_at IS NULL THEN 'идёт / не дошёл' WHEN r.problems = 0 THEN '✅ без ошибок'\n       ELSE '⚠️ замечаний: ' || r.problems END AS \"итог\",\n  r.total AS \"Дисков\", extract(epoch FROM r.finished_at - r.started_at) AS \"до итога\",\n  (SELECT string_agg((x->>'icon') || ' ' || (x->>'dev'), '  ')\n     FROM jsonb_array_elements(coalesce(r.results, '[]'::jsonb)) x) AS \"диск\"\nFROM selftest_runs r JOIN hosts h ON h.id = r.host_id\nWHERE h.name IN ($host) AND $__timeFilter(r.started_at) ORDER BY r.started_at DESC LIMIT 100"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "filterable": true
+     },
+     "noValue": "за период самотестов не было"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "начат"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsLocal"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "до итога"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "s"
+       },
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 34,
+   "type": "table",
+   "title": "Журнал самотестов дисков (из самих дисков)",
+   "description": "Записи, которые диск хранит сам (до 21 последней); при первом отчёте ПК попадает вся его история",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 76
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT t.first_seen_at AS \"замечен\", h.name AS \"ПК\",\n  d.device AS \"диск\", d.model AS \"модель\", t.test_type AS \"тест\",\n  t.status AS \"итог\",\n  CASE WHEN t.passed THEN 'ok' WHEN t.passed = false THEN 'error' ELSE 'aborted' END AS \"итог\",\n  NULLIF(t.lifetime_hours, -1) AS \"наработка, ч\", t.lba_first_error AS \"LBA ошибки\"\nFROM selftests t JOIN disks d ON d.id = t.disk_id LEFT JOIN hosts h ON h.id = d.host_id\nWHERE (h.name IN ($host) OR h.name IS NULL) ORDER BY t.first_seen_at DESC, t.lifetime_hours DESC LIMIT 200"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "filterable": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "замечен"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsLocal"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "итог"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "ok": {
+            "text": "ok",
+            "color": "#56A64B",
+            "index": 0
+           },
+           "error": {
+            "text": "ошибка",
+            "color": "#E02F44",
+            "index": 1
+           },
+           "aborted": {
+            "text": "прерван",
+            "color": "#FF9830",
+            "index": 2
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 35,
+   "type": "row",
+   "title": "События (warning и critical ушли в Telegram)",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 84
+   }
+  },
+  {
+   "id": 36,
+   "type": "timeseries",
+   "title": "События по дням",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 0,
+    "y": 85
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "time_series",
+     "rawSql": "SELECT $__timeGroupAlias(e.ts, '1d'), e.severity AS metric, count(*) AS \" \" FROM events e LEFT JOIN hosts h ON h.id = e.host_id WHERE $__timeFilter(e.ts) AND (h.name IN ($host) OR h.name IS NULL) GROUP BY 1, 2 ORDER BY 1"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 80,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "lineInterpolation": "linear",
+      "spanNulls": false,
+      "insertNulls": false,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "barAlignment": 0,
+      "axisSoftMin": 0
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "critical"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E02F44"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "warning"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#FF9830"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "info"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#3274D9"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 37,
+   "type": "table",
+   "title": "События",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 16,
+    "x": 8,
+    "y": 85
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT e.ts AS \"время\", h.name AS \"ПК\", d.device AS \"диск\",\n  e.severity AS \"важность\", e.kind AS \"тип\", e.message AS \"что случилось\"\nFROM events e LEFT JOIN hosts h ON h.id = e.host_id LEFT JOIN disks d ON d.id = e.disk_id\nWHERE $__timeFilter(e.ts) AND (h.name IN ($host) OR h.name IS NULL) ORDER BY e.ts DESC LIMIT 300"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "filterable": true
+     },
+     "noValue": "за период событий нет"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "время"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsLocal"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "важность"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "critical": {
+            "text": "🔴 critical",
+            "color": "#E02F44",
+            "index": 0
+           },
+           "warning": {
+            "text": "🟡 warning",
+            "color": "#FF9830",
+            "index": 1
+           },
+           "info": {
+            "text": "🔵 info",
+            "color": "#3274D9",
+            "index": 2
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 38,
+   "type": "row",
+   "title": "Сервис: отчёты, отказы, Telegram",
+   "collapsed": false,
+   "panels": [],
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 93
+   }
+  },
+  {
+   "id": 39,
+   "type": "timeseries",
+   "title": "Принятые отчёты",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds_prom}"
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 8,
+    "x": 0,
+    "y": 94
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${ds_prom}"
+     },
+     "expr": "sum by (host) (increase(desktop_hdd_reports_total{job=\"desktop-hdd-stats\"}[$__interval]))",
+     "legendFormat": "{{host}}",
+     "refId": "A",
+     "range": true,
+     "instant": false,
+     "interval": "1h"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 80,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "lineInterpolation": "linear",
+      "spanNulls": false,
+      "insertNulls": false,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "barAlignment": 0,
+      "axisSoftMin": 0
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 40,
+   "type": "timeseries",
+   "title": "Запросы по итогу",
+   "description": "ok - принят; duplicate - повтор из очереди ПК; auth - неверный ключ; rate - чаще 30/мин; bad - формат; db - база недоступна",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${ds_prom}"
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 8,
+    "x": 8,
+    "y": 94
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${ds_prom}"
+     },
+     "expr": "sum by (result) (increase(desktop_hdd_stats_requests_total{job=\"desktop-hdd-stats\"}[$__interval]))",
+     "legendFormat": "{{result}}",
+     "refId": "A",
+     "range": true,
+     "instant": false,
+     "interval": "1h"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "none",
+     "custom": {
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 80,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "lineInterpolation": "linear",
+      "spanNulls": false,
+      "insertNulls": false,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
+      },
+      "barAlignment": 0,
+      "axisSoftMin": 0
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "ok"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#56A64B"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "duplicate"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#8e8e8e"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "auth"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E02F44"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "auth_blocked"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E02F44"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "rate"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#FF9830"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "bad"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#FF9830"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "host_mismatch"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#E02F44"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "db"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "#A352CC"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "id": 41,
+   "type": "table",
+   "title": "Сообщения Telegram (последние 30)",
+   "description": "",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 7,
+    "w": 8,
+    "x": 16,
+    "y": 94
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT n.created_at AS \"создано\", h.name AS \"ПК\",\n  n.kind AS \"тип\", n.state AS \"состояние\", n.attempts AS \"попыток\",\n  n.sent_at AS \"отправлено\", n.last_error AS \"ошибка\"\nFROM notifications n LEFT JOIN hosts h ON h.id = n.host_id ORDER BY n.id DESC LIMIT 30"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "filterable": true
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "создано"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsLocal"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "отправлено"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsLocal"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "состояние"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "sent": {
+            "text": "отправлено",
+            "color": "#56A64B",
+            "index": 0
+           },
+           "deleted": {
+            "text": "заменено итогом",
+            "color": "#8e8e8e",
+            "index": 1
+           },
+           "pending": {
+            "text": "в очереди",
+            "color": "#FF9830",
+            "index": 2
+           },
+           "failed": {
+            "text": "не отправлено",
+            "color": "#E02F44",
+            "index": 3
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   }
+  }
+ ]
+}

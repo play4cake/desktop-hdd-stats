@@ -1,0 +1,82 @@
+#   cp .env.example .env && chmod 600 .env && nano .env
+#   docker compose up -d --build                     PostgreSQL + the service (ingest on 127.0.0.1:8088)
+#   docker compose --profile caddy up -d --build     and Caddy with a free certificate in front of it
+# Then add the PCs: docker compose exec hddstats python -m hddstats host-add my-pc
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "2m", max-file: "3" }
+
+services:
+  postgres:
+    image: docker.io/library/postgres:18-alpine
+    container_name: hddstats-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PG_DB:-hddstats}
+      POSTGRES_USER: ${PG_USER:-hddstats}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?set PG_PASSWORD in .env}
+      # read-only role for Grafana, made once on the first start
+      GRAFANA_ROLE: ${GRAFANA_ROLE:-hddstats_grafana}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:-}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./deploy/postgres/init-grafana-role.sh:/docker-entrypoint-initdb.d/10-grafana-role.sh:ro
+    # uncomment to let a Grafana on this host read the database
+    # ports:
+    #   - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    shm_size: 128m
+    logging: *logging
+
+  hddstats:
+    build:
+      context: .
+      dockerfile: Containerfile
+    image: desktop-hdd-stats
+    container_name: hddstats
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PG_HOST: postgres
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports:
+      # reports from the PCs: put a reverse proxy with TLS in front (see the caddy profile)
+      - "127.0.0.1:8088:8088"
+      # /health, /status, /metrics: only on this host
+      - "127.0.0.1:9888:9888"
+    # it needs no rights and writes nothing to disk, everything is in PostgreSQL
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 192m
+    pids_limit: 64
+    logging: *logging
+
+  caddy:
+    image: docker.io/library/caddy:2-alpine
+    container_name: hddstats-caddy
+    profiles: [caddy]
+    restart: unless-stopped
+    environment:
+      HDD_DOMAIN: ${HDD_DOMAIN:?set HDD_DOMAIN in .env for the caddy profile}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [hddstats]
+    logging: *logging
+
+volumes:
+  pgdata:
+  caddy-data:
+  caddy-config:

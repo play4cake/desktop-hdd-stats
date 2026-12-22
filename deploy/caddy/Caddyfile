@@ -1,0 +1,25 @@
+# Caddy in front of desktop-hdd-stats: TLS for the PCs, nothing else is open.
+# Only POST /api/v1/report goes to the service (the key of the PC is checked there), everything else is an empty 404:
+# there is no web page.
+# With compose (profile caddy) HDD_DOMAIN comes from .env. In your own Caddy write the name and the address
+# of the service instead, for example 127.0.0.1:8088.
+{$HDD_DOMAIN} {
+	@report {
+		method POST
+		path /api/v1/report
+	}
+	handle @report {
+		# a report is gzip, usually 5-40 KB; the service itself refuses more than 2 MB
+		request_body {
+			max_size 2MB
+		}
+		reverse_proxy hddstats:8088 {
+			# while the service starts, retry instead of an error
+			lb_try_duration 30s
+			lb_try_interval 2s
+		}
+	}
+	handle {
+		respond 404
+	}
+}

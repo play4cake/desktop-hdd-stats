@@ -1,0 +1,40 @@
+# desktop-hdd-stats for Podman (Quadlet, rootful). Install (after hddstats-postgres, or set PG_HOST to your own):
+#   podman build -t localhost/desktop-hdd-stats .
+#   install -m 644 deploy/quadlet/hddstats.network deploy/quadlet/hddstats.container /etc/containers/systemd/
+#   systemctl daemon-reload && systemctl start hddstats
+# Reports: 127.0.0.1:8088 behind your reverse proxy (deploy/caddy/Caddyfile). Status and metrics: 127.0.0.1:9888.
+[Unit]
+Description=desktop-hdd-stats: SMART reports of the home PCs
+Wants=network-online.target hddstats-postgres.service
+After=network-online.target hddstats-postgres.service
+
+[Container]
+ContainerName=hddstats
+Image=localhost/desktop-hdd-stats:latest
+Pull=never
+Network=hddstats.network
+EnvironmentFile=/etc/desktop-hdd-stats.env
+PublishPort=127.0.0.1:8088:8088
+PublishPort=127.0.0.1:9888:9888
+User=65534
+Group=65534
+ReadOnly=true
+Tmpfs=/tmp
+DropCapability=ALL
+NoNewPrivileges=true
+PodmanArgs=--memory=192m --pids-limit=64
+HealthCmd=python -m hddstats healthcheck
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=30s
+Notify=healthy
+LogDriver=journald
+StopTimeout=20
+
+[Service]
+Restart=always
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

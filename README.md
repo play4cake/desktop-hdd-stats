@@ -1,0 +1,353 @@
+<p align="center"><img src="docs/banner.png" alt="desktop-hdd-stats" width="100%"></p>
+
+<p align="center"><a href="#english">🇬🇧 English</a> · <a href="#russian">🇷🇺 Русский</a></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/SMART-smartctl-4C566A" alt="SMART">
+  <img src="https://img.shields.io/badge/Telegram-messages-26A5E4?logo=telegram&logoColor=white" alt="Telegram">
+  <img src="https://img.shields.io/badge/PostgreSQL-history-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white" alt="Prometheus">
+  <img src="https://img.shields.io/badge/Grafana-dashboard-F46800?logo=grafana&logoColor=white" alt="Grafana">
+  <img src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white" alt="Docker">
+  <img src="https://img.shields.io/badge/Podman-ready-892CA0?logo=podman&logoColor=white" alt="Podman">
+  <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT">
+</p>
+
+<a id="contents"></a>
+
+## 📖 Contents · Содержание
+
+| 🇬🇧 English | 🇷🇺 Русский |
+| --- | --- |
+| [💽 desktop-hdd-stats](#english) | [💽 desktop-hdd-stats](#russian) |
+| [✨ What it tells you](#en-what) | [✨ О чём пишет](#ru-what) |
+| [🧭 How it works](#en-how) | [🧭 Как устроено](#ru-how) |
+| [🐳 1. Server with Docker](#en-docker) | [🐳 1. Сервер с Docker](#ru-docker) |
+| [🦭 Or with Podman](#en-podman) | [🦭 Или с Podman](#ru-podman) |
+| [🖥️ 2. Add a PC](#en-pc) | [🖥️ 2. Подключить ПК](#ru-pc) |
+| [📊 Grafana](#en-grafana) | [📊 Grafana](#ru-grafana) |
+| [⚙️ Settings](#en-settings) | [⚙️ Настройки](#ru-settings) |
+| [🛠️ Commands](#en-commands) | [🛠️ Команды](#ru-commands) |
+| [🔒 Safety](#en-safety) | [🔒 Безопасность](#ru-safety) |
+| [🧹 Update and remove](#en-remove) | [🧹 Обновить и удалить](#ru-remove) |
+| [❓ Problems](#en-problems) | [❓ Если что-то не так](#ru-problems) |
+
+<a id="english"></a>
+
+# 💽 desktop-hdd-stats
+
+The disks of your home PCs in one place: SMART every 10 minutes, a short self-test once a week, a message in Telegram when something goes wrong, the whole history in PostgreSQL and a detailed dashboard in Grafana.
+
+- **Agent** on each Linux PC: one Python file, no packages besides `smartmontools`. Every 10 minutes it reads `smartctl --json`, does not wake sleeping disks, and sends the report over HTTPS. If the server can't be reached, reports wait on the disk (about three weeks).
+- **Service** on your server (a container): takes the reports, keeps the history, writes to Telegram and gives metrics to Prometheus.
+- There is no web page: the server answers only `POST /api/v1/report` with the key of the PC. The Telegram bot token is only on the server.
+
+<a id="en-what"></a>
+## ✨ What it tells you
+
+| Message | When |
+|---|---|
+| ▶️ ✅ ⚠️ | short self-test started, then its result for every disk. The result replaces the "started" message |
+| 🚨 🔴 | the disk loses sectors: pending (197), uncorrectable (198), NVMe media errors grow; SMART status FAILED; NVMe critical warning; NVMe spare below the threshold |
+| ⚠️ 🟡 | reallocated sectors (5), CRC errors of the cable (199), reported uncorrectable (187), the error log grows; SSD wear reaches 80/90/100 %; overheat ≥ 55 °C |
+| 💽 | a new disk, a disk is missing (two reports in a row), a disk is back, a disk moved to another PC |
+| 🚨 smartd | an event from `smartd` on the PC, right away |
+| ⚠️ kernel | I/O errors of disks in the kernel log (at most once an hour) |
+| 🆕 | the first report of a new PC with its disks |
+
+<p align="center"><img src="docs/example-en.png" alt="Example messages" width="70%"></p>
+
+Reports that came late (the PC was offline) are marked "🕓 collected …, delivered late". Messages are in English or Russian (`UI_LANG`). Boots of the PCs are not reported, they are on the dashboard.
+
+<a id="en-how"></a>
+## 🧭 How it works
+
+```
+PC: hdd-agent (systemd timer, root)               smartd (-a -C 197+ -U 198+ -R 5!)
+     │ every 10 min: smartctl --json -x -n standby  │ run.d hook → hdd-agent smartd-event
+     ▼                                              ▼
+   queue /var/spool/hdd-agent (waits while the server can't be reached)
+     │ POST https://hdd.example.com/api/v1/report  (key of the PC, gzip)
+     ▼
+reverse proxy with TLS (Caddy example included): only POST /api/v1/report, anything else → 404
+     ▼
+desktop-hdd-stats  :8088 reports   :9888 /health /status /metrics
+     ├─▶ PostgreSQL: PCs, boots, disks, history of values, self-tests, events, Telegram queue
+     ├─▶ Telegram (queue with retries)
+     └─▶ Prometheus ─▶ Grafana (dashboards/desktop-hdd-en.json, -ru.json)
+```
+
+- The self-test is short (about 2 minutes, the disk keeps working), once in 7 days, 2 minutes after boot. NVMe disks are skipped by default: many of them never finish a self-test while the PC is in use. Their SMART is still read.
+- The key of a PC is stored only as SHA-256. Each report has an id: a report repeated from the queue is not counted twice.
+- Metric names are the same as in [smartctl_exporter](https://github.com/prometheus-community/smartctl_exporter) (`smartctl_device_*`), with the label `host` = the PC.
+
+<a id="en-docker"></a>
+## 🐳 1. Server with Docker
+
+You need a host with Docker that the PCs can reach, a DNS name for it, and a Telegram bot ([@BotFather](https://t.me/BotFather)) with the chat it writes to.
+
+```bash
+git clone https://github.com/play4cake/desktop-hdd-stats && cd desktop-hdd-stats
+cp .env.example .env && chmod 600 .env && nano .env     # PG_PASSWORD, TG_BOT_TOKEN, TG_CHAT_ID, UI_LANG, HDD_DOMAIN
+docker compose --profile caddy up -d --build            # PostgreSQL, the service and Caddy with a free certificate
+curl -s http://127.0.0.1:9888/status                    # "ok": true
+docker compose exec hddstats python -m hddstats send-test
+```
+
+Without the `caddy` profile the service listens on `127.0.0.1:8088`: put your own reverse proxy with TLS in front of it, see [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile). Ports 80 and 443 must be open for the free certificate.
+
+<a id="en-podman"></a>
+### 🦭 Or with Podman
+
+```bash
+podman build -t localhost/desktop-hdd-stats .
+install -m 600 .env.example /etc/desktop-hdd-stats.env && nano /etc/desktop-hdd-stats.env   # PG_HOST=postgres
+install -d /etc/desktop-hdd-stats && install -m 755 deploy/postgres/init-grafana-role.sh /etc/desktop-hdd-stats/
+install -m 644 deploy/quadlet/* /etc/containers/systemd/
+systemctl daemon-reload && systemctl start hddstats-postgres hddstats
+```
+
+Your own PostgreSQL instead of `hddstats-postgres`: make a database and an owner role, set `PG_HOST`, `PG_DB`, `PG_USER`, `PG_PASSWORD`. The service makes its tables itself at every start.
+
+<a id="en-pc"></a>
+## 🖥️ 2. Add a PC
+
+On the server, make a key for the PC. It is shown **once**:
+
+```bash
+docker compose exec hddstats python -m hddstats host-add my-pc
+```
+
+On the PC (Debian, Ubuntu, Fedora and similar, with systemd and Python 3.9+), from a copy of this repository:
+
+```bash
+printf '%s\n' '<key of my-pc>' | sudo bash agent/install.sh --host my-pc --url https://hdd.example.com/api/v1/report
+sudo systemctl start hdd-agent.service       # the first report now, not in 10 minutes
+sudo hdd-agent status
+```
+
+The installer puts `smartmontools` in place if it is missing, the agent into `/usr/local/sbin/hdd-agent`, the settings into `/etc/hdd-agent.env` (root, 600) and a timer: 2 minutes after boot, then every 10 minutes. On Debian and Ubuntu it also connects `smartd` (one `DEVICESCAN` line, the old file is saved in `/var/lib/hdd-agent/smartd.conf.orig`). The key goes through stdin, so it is not in the list of processes or in the shell history.
+
+<a id="en-grafana"></a>
+## 📊 Grafana
+
+1. Prometheus: add [deploy/prometheus/scrape.yml](deploy/prometheus/scrape.yml) (job `desktop-hdd-stats`), optional alert rules in [deploy/prometheus/alerts.yml](deploy/prometheus/alerts.yml).
+2. PostgreSQL data source: the role `GRAFANA_ROLE` (`hddstats_grafana`) can only read, and it never sees the hashes of the PC keys. With compose it is made on the first start if `GRAFANA_DB_PASSWORD` is set; for an existing database:
+   ```sql
+   CREATE ROLE hddstats_grafana LOGIN PASSWORD '...';
+   GRANT CONNECT ON DATABASE hddstats TO hddstats_grafana;
+   GRANT USAGE ON SCHEMA public TO hddstats_grafana;   -- SELECT on the tables comes from the service
+   ```
+   Grafana must reach PostgreSQL: in [compose.yaml](compose.yaml) uncomment the `ports` of `postgres`, or put Grafana into the same network.
+3. Import [dashboards/desktop-hdd-en.json](dashboards/desktop-hdd-en.json) (or `-ru.json`), then choose the two data sources and your time zone at the top of the dashboard.
+
+On the dashboard: state of the service; PCs with hardware, hours per day and sessions; every disk with its SMART values in colour; temperature, bad sectors, CRC errors and writes over time; self-tests and the logs of the disks; events; Telegram messages.
+
+<a id="en-settings"></a>
+## ⚙️ Settings
+
+Server (`.env` or `/etc/desktop-hdd-stats.env`):
+
+| Setting | Default | |
+|---|---|---|
+| `PG_HOST`, `PG_PORT`, `PG_DB`, `PG_USER`, `PG_PASSWORD` | `postgres`, 5432, `hddstats`, `hddstats`, — | the database |
+| `GRAFANA_ROLE` | `hddstats_grafana` | read-only role that gets SELECT; empty = none |
+| `TG_BOT_TOKEN`, `TG_CHAT_ID` | — | Telegram; empty = no messages |
+| `TG_DRY_RUN` | `0` | `1` = write the messages to the log instead |
+| `UI_LANG` | `en` | `en` or `ru` |
+| `DISPLAY_TZ` | `UTC` | time zone of the times in the messages |
+| `OVERHEAT_C`, `OVERHEAT_CLEAR_C` | `55`, `50` | overheat, and back to normal |
+| `INGEST_PORT`, `STATUS_PORT`, `BIND` | `8088`, `9888`, `0.0.0.0` | |
+| `REAL_IP_HEADER` | `X-Forwarded-For` | the address of the PC is the last entry of this header, the one your proxy adds. While it is set, port 8088 must be reachable only through the proxy. Empty = the TCP peer, for PCs that connect directly |
+| `ONLINE_WINDOW_S` | `1500` | a PC is online if its report is newer |
+| `RATE_PER_MIN` | `30` | reports per minute from one PC |
+| `RAW_RETENTION_DAYS`, `SAMPLE_RETENTION_DAYS`, `REPORT_RETENTION_DAYS`, `NOTIFY_RETENTION_DAYS` | `90`, `730`, `400`, `180` | how long to keep full smartctl outputs, chart points, reports, messages. Events, self-tests, boots: forever |
+
+Agent (`/etc/hdd-agent.env`):
+
+| Setting | Default | |
+|---|---|---|
+| `HDD_URL`, `HDD_HOST`, `HDD_TOKEN` | — | where to send, the name and the key of this PC |
+| `HDD_SELFTEST_DAYS` | `7` | short self-test once in so many days |
+| `HDD_SELFTEST_EXCLUDE` | `^nvme` | regular expression of disks without self-test; empty = test all |
+| `HDD_SELFTEST_MIN_UPTIME_S` | `120` | not earlier after boot |
+| `HDD_KERNEL_IO` | `1` | look for disk I/O errors in the kernel log |
+
+<a id="en-commands"></a>
+## 🛠️ Commands
+
+Server: `python -m hddstats <command>` in the container.
+
+| Command | |
+|---|---|
+| `host-add <name>` | new PC, prints its key once |
+| `host-rotate <name>` | new key instead of the old one |
+| `host-disable <name>`, `host-enable <name>` | stop and allow reports of a PC |
+| `host-list` | PCs, disks, last report |
+| `send-test` | a test message to Telegram |
+| `migrate` | make or update the tables (also done at every start) |
+
+PC: `sudo hdd-agent <command>`: `status`, `print` (the disks, nothing is sent), `selftest-now`, `flush` (send the queue), `version`.
+
+<a id="en-safety"></a>
+## 🔒 Safety
+
+- The server takes only `POST /api/v1/report` with a valid key; after 20 wrong keys in 10 minutes an address is blocked for a while. Bodies are limited to 2 MB, gzip bombs are refused.
+- The container runs as `nobody`, read-only, without capabilities; ports 8088 and 9888 are published only on `127.0.0.1`.
+- PC keys are stored as SHA-256 only. The Grafana role can't read them.
+- The agent runs as root (smartctl needs it), with `ProtectSystem`, `ProtectHome`, `PrivateTmp`, idle I/O priority. It never starts a self-test on a sleeping disk and never wakes it.
+
+<a id="en-remove"></a>
+## 🧹 Update and remove
+
+- Server: `git pull && docker compose up -d --build`. Remove: `docker compose down` (add `-v` to delete the database).
+- PC: run `sudo bash agent/install.sh --host my-pc --keep-token` from the new copy. Remove: `sudo bash agent/uninstall.sh` (`--purge` also deletes the settings, the state and the queue).
+
+<a id="en-problems"></a>
+## ❓ Problems
+
+| | |
+|---|---|
+| `sudo hdd-agent status` shows a queue | the server can't be reached or refuses: `journalctl -u hdd-agent -n 30` shows the answer |
+| 401 | wrong key: `host-rotate` on the server, then `install.sh --host … --url …` with the new key |
+| 403 | the key belongs to another PC name |
+| no messages | `send-test`; check `TG_BOT_TOKEN`, `TG_CHAT_ID`, that the bot is in the chat; `TG_DRY_RUN=0` |
+| the dashboard is empty | choose the data sources at the top; the PostgreSQL role needs `GRANT USAGE ON SCHEMA public` |
+| a disk is "asleep" all the time | it is in standby at every report: that is fine, it is not woken. SMART comes when it is awake |
+
+📄 License: [MIT](LICENSE).
+
+---
+
+<a id="russian"></a>
+
+# 💽 desktop-hdd-stats
+
+Диски домашних ПК в одном месте: SMART каждые 10 минут, короткий самотест раз в неделю, сообщение в Telegram, если что-то не так, вся история в PostgreSQL и подробный дашборд в Grafana.
+
+- **Агент** на каждом ПК с Linux: один файл на Python, кроме `smartmontools` ничего не нужно. Раз в 10 минут читает `smartctl --json`, спящие диски не будит и отправляет отчёт по HTTPS. Если сервер недоступен, отчёты ждут на диске (около трёх недель).
+- **Сервис** на вашем сервере (контейнер): принимает отчёты, хранит историю, пишет в Telegram и отдаёт метрики в Prometheus.
+- Веб-страницы нет: сервер отвечает только на `POST /api/v1/report` с ключом ПК. Токен бота Telegram — только на сервере.
+
+<a id="ru-what"></a>
+## ✨ О чём пишет
+
+| Сообщение | Когда |
+|---|---|
+| ▶️ ✅ ⚠️ | начался короткий самотест, потом итог по каждому диску. Итог заменяет сообщение «идёт» |
+| 🚨 🔴 | диск теряет сектора: растут ожидающие (197), неисправимые (198), ошибки носителя NVMe; SMART FAILED; NVMe critical warning; резерв NVMe ниже порога |
+| ⚠️ 🟡 | растут переназначенные сектора (5), CRC-ошибки кабеля (199), неисправимые ошибки (187), журнал ошибок; износ SSD 80/90/100 %; перегрев ≥ 55 °C |
+| 💽 | новый диск, диск пропал (два отчёта подряд), вернулся, переехал в другой ПК |
+| 🚨 smartd | событие `smartd` на ПК, сразу |
+| ⚠️ ядро | ошибки ввода-вывода дисков в журнале ядра (не чаще раза в час) |
+| 🆕 | первый отчёт нового ПК со списком дисков |
+
+<p align="center"><img src="docs/example-ru.png" alt="Пример сообщений" width="70%"></p>
+
+Отчёты, пришедшие с опозданием (ПК был без сети), помечаются «🕓 собрано …, доставлено с опозданием». Язык сообщений — английский или русский (`UI_LANG`). О включениях ПК сообщений нет, они на дашборде.
+
+<a id="ru-how"></a>
+## 🧭 Как устроено
+
+Схема — [в английской части](#en-how). Коротко:
+
+- ПК → очередь на диске → `POST https://hdd.example.com/api/v1/report` → обратный прокси с TLS (есть пример для Caddy: открыт только приём, остальное 404) → сервис `:8088` → PostgreSQL, Telegram (очередь с повторами), `/metrics` на `:9888` → Prometheus → Grafana.
+- Самотест короткий (около 2 минут, диск продолжает работать), раз в 7 дней, через 2 минуты после включения. NVMe по умолчанию пропускаются: многие из них не завершают самотест, пока ПК занят. SMART у них всё равно читается.
+- Ключ ПК хранится только как SHA-256. У каждого отчёта свой id: повтор из очереди не считается дважды.
+- Метрики названы как у [smartctl_exporter](https://github.com/prometheus-community/smartctl_exporter) (`smartctl_device_*`), с меткой `host` = ПК.
+
+<a id="ru-docker"></a>
+## 🐳 1. Сервер с Docker
+
+Нужен хост с Docker, до которого достают ПК, DNS-имя для него и бот Telegram ([@BotFather](https://t.me/BotFather)) с чатом, куда он пишет.
+
+```bash
+git clone https://github.com/play4cake/desktop-hdd-stats && cd desktop-hdd-stats
+cp .env.example .env && chmod 600 .env && nano .env     # PG_PASSWORD, TG_BOT_TOKEN, TG_CHAT_ID, UI_LANG=ru, HDD_DOMAIN
+docker compose --profile caddy up -d --build            # PostgreSQL, сервис и Caddy с бесплатным сертификатом
+curl -s http://127.0.0.1:9888/status                    # "ok": true
+docker compose exec hddstats python -m hddstats send-test
+```
+
+Без профиля `caddy` сервис слушает `127.0.0.1:8088`: поставьте перед ним свой обратный прокси с TLS, см. [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile). Для бесплатного сертификата должны быть открыты порты 80 и 443.
+
+<a id="ru-podman"></a>
+### 🦭 Или с Podman
+
+```bash
+podman build -t localhost/desktop-hdd-stats .
+install -m 600 .env.example /etc/desktop-hdd-stats.env && nano /etc/desktop-hdd-stats.env   # PG_HOST=postgres
+install -d /etc/desktop-hdd-stats && install -m 755 deploy/postgres/init-grafana-role.sh /etc/desktop-hdd-stats/
+install -m 644 deploy/quadlet/* /etc/containers/systemd/
+systemctl daemon-reload && systemctl start hddstats-postgres hddstats
+```
+
+Свой PostgreSQL вместо `hddstats-postgres`: создайте базу и роль-владельца, задайте `PG_HOST`, `PG_DB`, `PG_USER`, `PG_PASSWORD`. Таблицы сервис создаёт сам при каждом старте.
+
+<a id="ru-pc"></a>
+## 🖥️ 2. Подключить ПК
+
+На сервере создайте ключ ПК. Он показывается **один раз**:
+
+```bash
+docker compose exec hddstats python -m hddstats host-add my-pc
+```
+
+На ПК (Debian, Ubuntu, Fedora и похожие, с systemd и Python 3.9+), из копии этого репозитория:
+
+```bash
+printf '%s\n' '<ключ my-pc>' | sudo bash agent/install.sh --host my-pc --url https://hdd.example.com/api/v1/report
+sudo systemctl start hdd-agent.service       # первый отчёт сейчас, а не через 10 минут
+sudo hdd-agent status
+```
+
+Установщик ставит `smartmontools`, если их нет, агент в `/usr/local/sbin/hdd-agent`, настройки в `/etc/hdd-agent.env` (root, 600) и таймер: через 2 минуты после включения, потом каждые 10 минут. На Debian и Ubuntu подключает и `smartd` (одна строка `DEVICESCAN`, прежний файл сохраняется в `/var/lib/hdd-agent/smartd.conf.orig`). Ключ идёт через stdin — его не видно в списке процессов и в истории оболочки.
+
+<a id="ru-grafana"></a>
+## 📊 Grafana
+
+1. Prometheus: добавьте [deploy/prometheus/scrape.yml](deploy/prometheus/scrape.yml) (job `desktop-hdd-stats`), при желании правила оповещений [deploy/prometheus/alerts.yml](deploy/prometheus/alerts.yml).
+2. Источник PostgreSQL: роль `GRAFANA_ROLE` (`hddstats_grafana`) только читает и не видит хеши ключей ПК. С compose она создаётся при первом старте, если задан `GRAFANA_DB_PASSWORD`; для готовой базы — SQL [в английской части](#en-grafana). Grafana должна доставать до PostgreSQL: раскомментируйте `ports` у `postgres` в [compose.yaml](compose.yaml) или подключите Grafana к той же сети.
+3. Импортируйте [dashboards/desktop-hdd-ru.json](dashboards/desktop-hdd-ru.json) и выберите вверху два источника данных и свой часовой пояс.
+
+На дашборде: состояние сервиса; ПК с железом, временем работы по дням и сеансами; все диски со значениями SMART в цвете; температура, плохие сектора, CRC-ошибки и запись на графиках; самотесты и журналы самих дисков; события; сообщения Telegram.
+
+<a id="ru-settings"></a>
+## ⚙️ Настройки
+
+Таблицы — [в английской части](#en-settings), названия одинаковые. Главное: `PG_PASSWORD`, `TG_BOT_TOKEN`, `TG_CHAT_ID`, `UI_LANG=ru`, `DISPLAY_TZ` (например `Europe/Moscow`), пороги `OVERHEAT_C` / `OVERHEAT_CLEAR_C`. У агента: `HDD_SELFTEST_DAYS`, `HDD_SELFTEST_EXCLUDE` (пусто — тестировать и NVMe).
+
+<a id="ru-commands"></a>
+## 🛠️ Команды
+
+Сервер: `python -m hddstats <команда>` в контейнере — `host-add <имя>` (ключ один раз), `host-rotate <имя>`, `host-disable` / `host-enable <имя>`, `host-list`, `send-test`, `migrate`.
+
+ПК: `sudo hdd-agent <команда>` — `status`, `print` (диски, ничего не отправляет), `selftest-now`, `flush` (отправить очередь), `version`.
+
+<a id="ru-safety"></a>
+## 🔒 Безопасность
+
+- Сервер принимает только `POST /api/v1/report` с верным ключом; после 20 неверных ключей за 10 минут адрес на время блокируется. Тело ограничено 2 МБ, gzip-бомбы отклоняются.
+- Контейнер работает от `nobody`, только на чтение, без capabilities; порты 8088 и 9888 опубликованы только на `127.0.0.1`.
+- Ключи ПК хранятся только как SHA-256, роль Grafana их не читает.
+- Агент работает от root (так нужно smartctl), с `ProtectSystem`, `ProtectHome`, `PrivateTmp` и фоновым приоритетом ввода-вывода. Самотест на спящем диске не запускает и диск не будит.
+
+<a id="ru-remove"></a>
+## 🧹 Обновить и удалить
+
+- Сервер: `git pull && docker compose up -d --build`. Удалить: `docker compose down` (с `-v` — вместе с базой).
+- ПК: из новой копии `sudo bash agent/install.sh --host my-pc --keep-token`. Удалить: `sudo bash agent/uninstall.sh` (`--purge` — ещё настройки, состояние и очередь).
+
+<a id="ru-problems"></a>
+## ❓ Если что-то не так
+
+| | |
+|---|---|
+| `sudo hdd-agent status` показывает очередь | сервер недоступен или отказывает: ответ виден в `journalctl -u hdd-agent -n 30` |
+| 401 | неверный ключ: `host-rotate` на сервере, потом `install.sh --host … --url …` с новым ключом |
+| 403 | ключ выдан другому имени ПК |
+| нет сообщений | `send-test`; проверьте `TG_BOT_TOKEN`, `TG_CHAT_ID`, что бот есть в чате; `TG_DRY_RUN=0` |
+| дашборд пустой | выберите вверху источники данных; роли PostgreSQL нужен `GRANT USAGE ON SCHEMA public` |
+| диск всё время «спит» | он в standby при каждом отчёте: это нормально, его не будят. SMART придёт, когда он проснётся |
+
+📄 Лицензия: [MIT](LICENSE).

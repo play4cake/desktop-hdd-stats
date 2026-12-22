@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#120f26"/><stop offset="0.6" stop-color="#1d1740"/><stop offset="1" stop-color="#2a2159"/>
+    </linearGradient>
+    <linearGradient id="box" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4aa8ff"/><stop offset="1" stop-color="#9a5be0"/>
+    </linearGradient>
+    <radialGradient id="platter" cx="0.42" cy="0.38" r="0.7">
+      <stop offset="0" stop-color="#3a3170"/><stop offset="0.55" stop-color="#241d4d"/><stop offset="1" stop-color="#1a1538"/>
+    </radialGradient>
+    <linearGradient id="arm" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ffa63d"/>
+    </linearGradient>
+    <linearGradient id="ok" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7ff0b4"/><stop offset="1" stop-color="#22b573"/>
+    </linearGradient>
+  </defs>
+  <!-- open hard disk with a SMART pulse badge -->
+  <rect x="22" y="40" width="168" height="200" rx="18" fill="#171233" stroke="url(#box)" stroke-width="12"/>
+  <g fill="#a99be0" opacity="0.8"><circle cx="40" cy="58" r="4"/><circle cx="40" cy="222" r="4"/><circle cx="172" cy="222" r="4"/></g>
+  <circle cx="104" cy="122" r="64" fill="url(#platter)" stroke="#6d5fd0" stroke-width="3"/>
+  <g fill="none" stroke="#b9a8ff" stroke-width="2" opacity="0.28">
+    <circle cx="104" cy="122" r="52"/><circle cx="104" cy="122" r="41"/><circle cx="104" cy="122" r="30"/>
+  </g>
+  <path d="M74 96 A40 40 0 0 1 120 86" fill="none" stroke="#ece8ff" stroke-width="4" stroke-linecap="round" opacity="0.35"/>
+  <circle cx="104" cy="122" r="14" fill="#ece8ff"/>
+  <circle cx="104" cy="122" r="5" fill="#2a2159"/>
+  <path d="M158 206 L122 148" stroke="url(#arm)" stroke-width="11" stroke-linecap="round"/>
+  <rect x="113" y="136" width="16" height="12" rx="3" fill="#ffa63d" transform="rotate(-32 121 142)"/>
+  <circle cx="158" cy="206" r="15" fill="url(#arm)"/>
+  <circle cx="158" cy="206" r="5" fill="#171233"/>
+  <circle cx="198" cy="62" r="54" fill="#171233"/>
+  <circle cx="198" cy="62" r="42" fill="url(#ok)"/>
+  <path d="M166 64 H180 L187 46 L197 82 L205 58 L210 64 H230" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

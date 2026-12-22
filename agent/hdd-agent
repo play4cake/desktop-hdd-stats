@@ -1,0 +1,580 @@
+#!/usr/bin/python3
+"""hdd-agent: desktop-hdd-stats agent for a home PC (runs as root from a systemd timer). Python stdlib only.
+
+Sends gzip JSON reports to the server (HDD_URL, Bearer key of this PC). The PC never holds the Telegram token.
+If the server is unreachable, reports wait in an on-disk spool and are delivered when it is back.
+
+Commands:
+  tick          SMART snapshot of every disk; a short self-test every HDD_SELFTEST_DAYS (7) days; send the spool.
+                Timer: 2 min after boot, then every 10 min.
+  smartd-event  called by smartd (/etc/smartmontools/run.d/30-hdd-agent): spool the event and send it now.
+  flush         send the spool.
+  selftest-now  start a short self-test now (without waiting a week).
+  status        spool, self-test and settings (without the key).
+  print         read the disks and print a table, send nothing.
+  version
+Settings: /etc/hdd-agent.env (root 600): HDD_URL, HDD_HOST, HDD_TOKEN, HDD_SELFTEST_DAYS, HDD_SELFTEST_EXCLUDE,
+  HDD_SELFTEST_MIN_UPTIME_S, HDD_KERNEL_IO.
+"""
+import fcntl
+import gzip
+import json
+import os
+import platform
+import re
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+VERSION = "1.0.0"
+# HDD_AGENT_* overrides are for tests
+CONF = os.environ.get("HDD_AGENT_CONF", "/etc/hdd-agent.env")
+STATE_DIR = os.environ.get("HDD_AGENT_STATE", "/var/lib/hdd-agent")
+SPOOL_DIR = os.environ.get("HDD_AGENT_SPOOL", "/var/spool/hdd-agent")
+SMARTCTL = os.environ.get("HDD_AGENT_SMARTCTL", "smartctl")
+SELF = os.path.realpath(__file__)
+
+SPOOL_MAX_FILES = 3000             # ~3 weeks of reports every 10 minutes
+SPOOL_MAX_BYTES = 64 << 20
+REJECTED_KEEP = 20
+HTTP_TIMEOUT = 20
+FLUSH_BUDGET_S = 90                # one spool flush takes no longer than this (the timer must not hang)
+SELFTEST_EXTRA_MIN = 30            # result is due by test time + this, otherwise "did not finish"
+# large parts of the smartctl output the server does not need: stripped before sending
+BULKY = ("ata_sct_temperature_history", "ata_log_directory", "nvme_power_states", "nvme_optional_admin_commands",
+         "nvme_optional_nvm_commands", "nvme_log_page_attributes", "nvme_firmware_update_capabilities", "local_time")
+# disk errors in the kernel log (not GPU driver noise and the like)
+KERNEL_RE = re.compile(
+    r"I/O error, dev (?P<d1>[a-z0-9]+)|Buffer I/O error on dev (?P<d2>[a-z0-9]+)|"
+    r"(?P<ata>ata\d+(?:\.\d+)?): (?:exception Emask|failed command|hard resetting link|SError:|status: \{ DRDY ERR)|"
+    r"EXT4-fs error \(device (?P<d3>[a-z0-9]+)\)|"
+    r"(?P<nv>nvme\d+)(?:n\d+)?: (?:I/O \d+ QID \d+ timeout|controller is down|resetting controller|Abort status)",
+    re.I)
+
+
+def log(msg):
+    print(f"hdd-agent: {msg}", file=sys.stderr, flush=True)
+
+
+# --- settings and state ---------------------------------------------------------------------------------------
+class Conf:
+    def __init__(self, path=CONF):
+        env = {}
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    env[k.strip()] = v.strip().strip('"').strip("'")
+        except FileNotFoundError:
+            pass
+        self.url = env.get("HDD_URL", "")
+        self.host = env.get("HDD_HOST", "")
+        self.token = env.get("HDD_TOKEN", "")
+        self.selftest_days = float(env.get("HDD_SELFTEST_DAYS", "7") or 7)
+        # some NVMe drives never finish a self-test under desktop load, so NVMe is excluded by default
+        self.exclude = env.get("HDD_SELFTEST_EXCLUDE", "^nvme")
+        self.min_uptime = int(env.get("HDD_SELFTEST_MIN_UPTIME_S", "120") or 120)
+        self.kernel_io = env.get("HDD_KERNEL_IO", "1") not in ("0", "no", "false")
+
+    def ready(self):
+        return bool(self.url and self.host and self.token)
+
+
+def load_state():
+    try:
+        with open(os.path.join(STATE_DIR, "state.json"), encoding="utf-8") as f:
+            st = json.load(f)
+            return st if isinstance(st, dict) else {}
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def save_state(st):
+    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+    tmp = os.path.join(STATE_DIR, "state.json.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(st, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, os.path.join(STATE_DIR, "state.json"))
+
+
+class Lock:
+    """One agent at a time (the timer, the delayed self-test check and smartd can overlap)."""
+
+    def __init__(self, wait_s):
+        self.wait_s = wait_s
+
+    def __enter__(self):
+        os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+        self.f = open(os.path.join(STATE_DIR, "lock"), "w")
+        end = time.monotonic() + self.wait_s
+        while True:
+            try:
+                fcntl.flock(self.f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self
+            except BlockingIOError:
+                if time.monotonic() >= end:
+                    self.f.close()
+                    raise TimeoutError("another agent run is in progress") from None
+                time.sleep(1)
+
+    def __exit__(self, *a):
+        fcntl.flock(self.f, fcntl.LOCK_UN)
+        self.f.close()
+
+
+# --- system and disks -----------------------------------------------------------------------------------------
+def run(cmd, timeout=90):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        log(f"{cmd[0]}: {type(e).__name__}")
+        return None
+
+
+def read(path, default=""):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def boot():
+    """(boot_id, boot time, uptime in seconds)"""
+    up = float(read("/proc/uptime", "0").split()[0] or 0)
+    return read("/proc/sys/kernel/random/boot_id"), time.time() - up, int(up)
+
+
+def host_info():
+    osr = dict(re.findall(r'^(\w+)="?([^"\n]*)"?', read("/etc/os-release"), re.M))
+    cpu = re.search(r"^model name\s*:\s*(.+)$", read("/proc/cpuinfo"), re.M)
+    mem = re.search(r"^MemTotal:\s*(\d+)", read("/proc/meminfo"), re.M)
+    dmi = lambda k: read(f"/sys/class/dmi/id/{k}")  # noqa: E731
+    sv = run([SMARTCTL, "--version"], timeout=10)
+    return {
+        "hostname": socket.gethostname(), "os": osr.get("PRETTY_NAME", ""), "kernel": platform.release(),
+        "cpu": cpu.group(1).strip() if cpu else "", "cpu_cores": os.cpu_count() or 0,
+        "mem_bytes": int(mem.group(1)) * 1024 if mem else 0,
+        "board": f"{dmi('board_vendor')} {dmi('board_name')}".strip(), "bios": dmi("bios_version"),
+        "bios_date": dmi("bios_date"),
+        "smartctl": sv.stdout.splitlines()[0][:80] if sv and sv.stdout else "",
+        "python": platform.python_version(), "agent": VERSION,
+    }
+
+
+def list_disks():
+    """Physical disks without USB, zram, loop, optical (RAID arrays and partitions are not disks)."""
+    r = run(["lsblk", "-J", "-d", "-o", "NAME,TYPE,TRAN"], timeout=20)
+    if not r or r.returncode:
+        return []
+    try:
+        devs = json.loads(r.stdout).get("blockdevices") or []
+    except ValueError:
+        return []
+    return sorted(d["name"] for d in devs if d.get("type") == "disk" and (d.get("tran") or "") != "usb"
+                  and not re.match(r"^(zram|loop|sr|ram|fd)", d.get("name", "")))
+
+
+def smart(dev):
+    """smartctl -x JSON. -n standby,0: a sleeping disk is not woken, smartctl exits without touching it."""
+    r = run([SMARTCTL, "--json=c", "-x", "-n", "standby,0", f"/dev/{dev}"], timeout=120)
+    if not r or not r.stdout.strip():
+        return None
+    try:
+        j = json.loads(r.stdout)
+    except ValueError:
+        log(f"{dev}: smartctl output is not JSON")
+        return None
+    for k in BULKY:
+        j.pop(k, None)
+    return j
+
+
+def _get(d, *path):
+    for p in path:
+        d = d.get(p) if isinstance(d, dict) else None
+    return d
+
+
+def is_standby(j):
+    msgs = " ".join(str(m.get("string", "")) for m in (_get(j, "smartctl", "messages") or []) if isinstance(m, dict))
+    return "smart_status" not in j and any(w in msgs.upper() for w in ("STANDBY", "SLEEP"))
+
+
+def is_running(j):
+    v = _get(j, "ata_smart_data", "self_test", "status", "value")
+    if isinstance(v, int) and (v >> 4) == 0xF:
+        return True
+    return bool(_get(j, "nvme_self_test_log", "current_self_test_operation", "value"))
+
+
+def power_on_hours(j):
+    h = _get(j, "power_on_time", "hours")
+    return h if isinstance(h, int) else None
+
+
+def short_minutes(j):
+    m = _get(j, "ata_smart_data", "self_test", "polling_minutes", "short")
+    return m if isinstance(m, int) and m > 0 else 2
+
+
+def supports_selftest(j):
+    if _get(j, "device", "protocol") == "NVMe":
+        return True
+    return _get(j, "ata_smart_data", "capabilities", "self_tests_supported") is not False
+
+
+def latest_log_entry(j):
+    t = (_get(j, "ata_smart_self_test_log", "extended", "table") or _get(j, "ata_smart_self_test_log", "standard", "table")
+         or [])
+    if t:
+        e = t[0]
+        st = e.get("status") or {}
+        return {"type": _get(e, "type", "string"), "status": st.get("string"), "passed": st.get("passed"),
+                "lifetime_hours": e.get("lifetime_hours")}
+    t = _get(j, "nvme_self_test_log", "table") or []
+    if t:
+        e = t[0]
+        code = _get(e, "self_test_result", "value")
+        # NVMe result codes 1-4 = aborted (command, reset, namespace removal, format): not a disk failure
+        return {"type": _get(e, "self_test_code", "string"), "status": _get(e, "self_test_result", "string"),
+                "passed": True if code == 0 else (None if code in (1, 2, 3, 4) else False),
+                "lifetime_hours": e.get("power_on_hours")}
+    return None
+
+
+# --- self-test ------------------------------------------------------------------------------------------------
+def selftest_due(st, now, conf):
+    return now - float(st.get("last_selftest_at") or 0) >= conf.selftest_days * 86400
+
+
+def schedule_check(seconds):
+    """Separate self-test result check in N seconds (instead of waiting for the next tick in 10 min)."""
+    r = run(["systemd-run", "--quiet", f"--unit=hdd-agent-check-{int(time.time())}",
+             f"--on-active={int(seconds)}s", "--timer-property=AccuracySec=5s", SELF, "tick"], timeout=20)
+    if not r or r.returncode:
+        log("systemd-run failed: the self-test result will come with the next tick")
+
+
+def start_selftest(disks, conf, st, now, boot_id, kind="short"):
+    started, skipped, mins, start_h = [], [], [], {}
+    for dev, j in sorted(disks.items()):
+        if j is None:
+            skipped.append({"dev": dev, "reason": "no response from smartctl"})
+        elif conf.exclude and re.search(conf.exclude, dev):
+            skipped.append({"dev": dev, "reason": "excluded (NVMe)" if dev.startswith("nvme") else "excluded"})
+        elif is_standby(j):
+            skipped.append({"dev": dev, "reason": "asleep (not woken)"})
+        elif not supports_selftest(j):
+            skipped.append({"dev": dev, "reason": "self-test not supported"})
+        elif is_running(j):
+            skipped.append({"dev": dev, "reason": "test already running"})
+        else:
+            r = run([SMARTCTL, "-t", kind, f"/dev/{dev}"], timeout=60)
+            if r is not None and (r.returncode & 7) == 0:
+                started.append(dev)
+                start_h[dev] = power_on_hours(j)
+                mins.append(short_minutes(j) if kind == "short" else 120)
+            else:
+                skipped.append({"dev": dev, "reason": "failed to start"})
+    st["last_selftest_at"] = now          # even if none started: do not retry every 10 minutes
+    if not started and not skipped:
+        return None
+    minutes = max(mins or [2])
+    report_in = minutes + 3
+    if started:
+        st["pending_selftest"] = {"kind": kind, "started_at": now, "boot_id": boot_id, "disks": started,
+                                  "start_hours": start_h, "deadline": now + (minutes + SELFTEST_EXTRA_MIN) * 60}
+        schedule_check(report_in * 60)
+    log(f"{kind} self-test: started on {' '.join(started) or '-'}; skipped {len(skipped)}")
+    return {"type": "selftest_started", "kind": kind, "started_at": now, "minutes": minutes, "report_in": report_in,
+            "disks": [{"dev": d} for d in started], "skipped": skipped}
+
+
+def selftest_results(pend, disks, running):
+    out = []
+    for dev in pend["disks"]:
+        j = disks.get(dev)
+        if j is None:
+            out.append({"dev": dev, "state": "missing", "status": "disk did not respond"})
+            continue
+        if dev in running:
+            out.append({"dev": dev, "state": "running"})
+            continue
+        e = latest_log_entry(j)
+        h0 = (pend.get("start_hours") or {}).get(dev)
+        # older disks keep a 16-bit hour counter in the self-test log (wraps after 65535 h): compare modulo 65536
+        fresh = (e is not None and e.get("lifetime_hours") is not None and h0 is not None
+                 and (e["lifetime_hours"] - h0) % 65536 < 48)
+        if not fresh:
+            out.append({"dev": dev, "state": "missing"})
+            continue
+        out.append({"dev": dev, "state": "done", "type": e.get("type"), "status": e.get("status"),
+                    "passed": e.get("passed"), "lifetime_hours": e.get("lifetime_hours")})
+    return out
+
+
+# --- kernel log ---------------------------------------------------------------------------------------------
+def kernel_errors(st):
+    """Disk errors in the kernel log since the previous tick. The first run only stores the journal cursor."""
+    cur = st.get("kernel_cursor")
+    cmd = ["journalctl", "-k", "-b", "--no-pager", "-o", "short-iso", "--show-cursor"]
+    if cur:
+        cmd.append(f"--after-cursor={cur}")
+    r = run(cmd, timeout=60)
+    if not r or r.returncode:
+        return None
+    lines = r.stdout.splitlines()
+    for ln in reversed(lines[-3:]):
+        if ln.startswith("-- cursor: "):
+            st["kernel_cursor"] = ln[len("-- cursor: "):].strip()
+            break
+    if not cur:
+        return None
+    total, by_dev, sample = 0, {}, []
+    for ln in lines:
+        m = KERNEL_RE.search(ln)
+        if not m:
+            continue
+        total += 1
+        dev = m.group("d1") or m.group("d2") or m.group("d3") or m.group("ata") or m.group("nv") or "?"
+        dev = re.sub(r"\d+$", "", dev) if re.match(r"^sd[a-z]+\d+$", dev) else dev    # sda1 -> sda
+        by_dev[dev] = by_dev.get(dev, 0) + 1
+        if len(sample) < 5:
+            sample.append(ln[:200])
+    if not total:
+        return None
+    return {"type": "kernel_io", "total": total, "by_dev": by_dev, "sample": sample}
+
+
+# --- spool and delivery -------------------------------------------------------------------------------------
+def spool_write(payload):
+    os.makedirs(SPOOL_DIR, mode=0o700, exist_ok=True)
+    name = f"{time.time_ns()}-{payload['kind']}.json.gz"
+    tmp = os.path.join(SPOOL_DIR, "." + name)
+    with open(tmp, "wb") as f:
+        f.write(gzip.compress(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode(), 6))
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, os.path.join(SPOOL_DIR, name))
+    spool_trim()
+
+
+def spool_files():
+    try:
+        return sorted(f for f in os.listdir(SPOOL_DIR) if f.endswith(".json.gz") and not f.startswith("."))
+    except FileNotFoundError:
+        return []
+
+
+def spool_trim():
+    """The spool does not grow forever: when full, the oldest plain snapshots are dropped (events are kept)."""
+    files = spool_files()
+    size = sum(os.path.getsize(os.path.join(SPOOL_DIR, f)) for f in files)
+    ticks = [f for f in files if f.endswith("-tick.json.gz")]
+    dropped = 0
+    while ticks and (len(files) > SPOOL_MAX_FILES or size > SPOOL_MAX_BYTES):
+        f = ticks.pop(0)
+        p = os.path.join(SPOOL_DIR, f)
+        size -= os.path.getsize(p)
+        os.unlink(p)
+        files.remove(f)
+        dropped += 1
+    if dropped:
+        log(f"spool full: dropped {dropped} old snapshots")
+
+
+def post(conf, body):
+    req = urllib.request.Request(conf.url, data=body, method="POST", headers={
+        "Content-Type": "application/json", "Content-Encoding": "gzip", "Authorization": f"Bearer {conf.token}",
+        "User-Agent": f"hdd-agent/{VERSION}"})
+    try:
+        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as r:
+            return r.status, ""
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read() or b"{}").get("error", "")
+        except ValueError:
+            msg = ""
+        return e.code, msg
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        return 0, type(getattr(e, "reason", e)).__name__
+
+
+def flush(conf, st):
+    if not conf.ready():
+        log(f"HDD_URL, HDD_HOST or HDD_TOKEN missing in {CONF}: reports stay in the spool")
+        return
+    end = time.monotonic() + FLUSH_BUDGET_S
+    sent = 0
+    for f in spool_files():
+        if time.monotonic() > end:
+            break
+        p = os.path.join(SPOOL_DIR, f)
+        try:
+            with open(p, "rb") as fh:
+                body = fh.read()
+        except FileNotFoundError:
+            continue
+        code, msg = post(conf, body)
+        if code == 200:
+            os.unlink(p)
+            sent += 1
+            continue
+        st["last_error"] = {"at": time.time(), "code": code, "msg": msg}
+        if code in (400, 413, 415, 422):          # the report itself is bad: do not get stuck on it
+            os.makedirs(os.path.join(SPOOL_DIR, "rejected"), mode=0o700, exist_ok=True)
+            os.replace(p, os.path.join(SPOOL_DIR, "rejected", f))
+            rej = sorted(os.listdir(os.path.join(SPOOL_DIR, "rejected")))
+            for old in rej[:-REJECTED_KEEP]:
+                os.unlink(os.path.join(SPOOL_DIR, "rejected", old))
+            log(f"server rejected {f}: {code} {msg}")
+            continue
+        log(f"send failed ({code or 'no connection'} {msg}); in spool: {len(spool_files())}")
+        break
+    if sent:
+        st["last_sent_at"] = time.time()
+        if not spool_files():
+            st.pop("last_error", None)
+
+
+# --- commands -------------------------------------------------------------------------------------------------
+def payload(conf, kind, boot_id, booted_at, uptime, new_boot, disks, events):
+    p = {"v": 1, "id": str(uuid.uuid4()), "host": conf.host, "agent": VERSION, "kind": kind,
+         "collected_at": time.time(),
+         "boot": {"id": boot_id, "booted_at": booted_at, "uptime_s": uptime, "new": new_boot},
+         "disks": [{"dev": d, "smartctl": j} for d, j in sorted(disks.items()) if j is not None],
+         "events": events}
+    if new_boot:
+        p["boot"]["info"] = host_info()
+    return p
+
+
+def cmd_tick(conf, force_selftest=False):
+    with Lock(wait_s=120):
+        st = load_state()
+        now = time.time()
+        boot_id, booted_at, uptime = boot()
+        new_boot = st.get("boot_id") != boot_id
+        disks = {dev: smart(dev) for dev in list_disks()}
+        events = []
+
+        pend = st.get("pending_selftest")
+        if pend:
+            running = [d for d in pend["disks"] if disks.get(d) is not None and is_running(disks[d])]
+            if running and now < pend["deadline"] and pend.get("boot_id") == boot_id:
+                pass                                # still running: result on the next check
+            else:
+                events.append({"type": "selftest_done", "kind": pend["kind"], "started_at": pend["started_at"],
+                               "results": selftest_results(pend, disks, running)})
+                st.pop("pending_selftest", None)
+        elif (force_selftest or selftest_due(st, now, conf)) and uptime >= conf.min_uptime:
+            ev = start_selftest(disks, conf, st, now, boot_id)
+            if ev:
+                events.append(ev)
+
+        if conf.kernel_io:
+            k = kernel_errors(st)
+            if k:
+                events.append(k)
+        spool_write(payload(conf, "tick", boot_id, booted_at, uptime, new_boot, disks, events))
+        st["boot_id"] = boot_id
+        st["last_tick_at"] = now
+        flush(conf, st)
+        save_state(st)
+
+
+def cmd_smartd(conf):
+    e = os.environ.get
+    ev = {"type": "smartd", "device": e("SMARTD_DEVICESTRING") or e("SMARTD_DEVICE") or "?",
+          "failtype": e("SMARTD_FAILTYPE") or "?", "message": e("SMARTD_FULLMESSAGE") or e("SMARTD_MESSAGE") or ""}
+    boot_id, booted_at, uptime = boot()
+    spool_write({"v": 1, "id": str(uuid.uuid4()), "host": conf.host, "agent": VERSION, "kind": "smartd",
+                 "collected_at": time.time(), "boot": {"id": boot_id, "booted_at": booted_at, "uptime_s": uptime},
+                 "disks": [], "events": [ev]})
+    log(f"smartd: {ev['device']} {ev['failtype']} spooled")
+    try:
+        with Lock(wait_s=150):
+            st = load_state()
+            flush(conf, st)
+            save_state(st)
+    except TimeoutError:
+        log("agent busy: the event will be sent with the next tick")
+
+
+def cmd_status(conf):
+    st = load_state()
+    fmt = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t)) if t else "-"  # noqa: E731
+    files = spool_files()
+    print(f"agent {VERSION}; PC: {conf.host or '(not set)'}; server: {conf.url or '(not set)'}; "
+          f"key: {'set' if conf.token else 'MISSING'}")
+    print(f"last tick: {fmt(st.get('last_tick_at'))}; last delivery: {fmt(st.get('last_sent_at'))}")
+    print(f"in spool: {len(files)}" + (f" (oldest {fmt(int(files[0].split('-')[0]) / 1e9)})" if files else ""))
+    if st.get("last_error"):
+        le = st["last_error"]
+        print(f"last error: {fmt(le.get('at'))} code {le.get('code') or 'no connection'} {le.get('msg') or ''}")
+    print(f"last self-test: {fmt(st.get('last_selftest_at'))}; every {conf.selftest_days:g} days; "
+          f"excluded: {conf.exclude or '-'}")
+    if st.get("pending_selftest"):
+        p = st["pending_selftest"]
+        print(f"{p['kind']} self-test running since {fmt(p['started_at'])}: {' '.join(p['disks'])}")
+
+
+def cmd_print():
+    for dev in list_disks():
+        j = smart(dev)
+        if j is None:
+            print(f"{dev:<8} no response from smartctl")
+            continue
+        if is_standby(j):
+            print(f"{dev:<8} asleep (not woken)")
+            continue
+        print(f"{dev:<8} {str(j.get('model_name'))[:24]:<24} {_get(j, 'temperature', 'current')}° "
+              f"{power_on_hours(j)} h  SMART {'OK' if _get(j, 'smart_status', 'passed') else '??'}"
+              f"{'  self-test running' if is_running(j) else ''}")
+
+
+def main(argv):
+    cmd = argv[0] if argv else "tick"
+    if cmd == "version":
+        print(VERSION)
+        return 0
+    if cmd == "print":
+        cmd_print()
+        return 0
+    conf = Conf()
+    if cmd == "status":
+        cmd_status(conf)
+        return 0
+    if os.geteuid() != 0:
+        log("must run as root (smartctl)")
+        return 1
+    try:
+        if cmd == "tick":
+            cmd_tick(conf)
+        elif cmd == "selftest-now":
+            cmd_tick(conf, force_selftest=True)
+        elif cmd == "smartd-event":
+            cmd_smartd(conf)
+        elif cmd == "flush":
+            with Lock(wait_s=120):
+                st = load_state()
+                flush(conf, st)
+                save_state(st)
+        else:
+            print(__doc__, file=sys.stderr)
+            return 2
+    except TimeoutError as e:
+        log(str(e))
+        return 0
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

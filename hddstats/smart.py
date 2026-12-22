@@ -1,0 +1,303 @@
+"""Parse smartctl JSON (smartmontools 7.x, `smartctl --json=c -x`) into a flat disk snapshot.
+
+Only the official JSON output is used, text output is never parsed. Fields a disk does not have
+(NVMe has no ATA attributes and vice versa) stay None.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+# ATA attributes copied to their own fields (raw value)
+ATTR_REALLOC = 5          # Reallocated_Sector_Ct
+ATTR_SPIN_RETRY = 10      # Spin_Retry_Count
+ATTR_REPORTED_UNC = 187   # Reported_Uncorrect
+ATTR_CMD_TIMEOUT = 188    # Command_Timeout
+ATTR_LOAD_CYCLES = 193    # Load_Cycle_Count
+ATTR_START_STOP = 4       # Start_Stop_Count
+ATTR_PENDING = 197        # Current_Pending_Sector
+ATTR_OFFLINE_UNC = 198    # Offline_Uncorrectable
+ATTR_CRC = 199            # UDMA_CRC_Error_Count
+
+# Attributes whose changes go to attr_history (signs of trouble; hour/temperature counters are not here)
+HISTORY_ATTRS = frozenset({5, 10, 183, 184, 187, 188, 196, 197, 198, 199, 200})
+
+# JSON keys the agent strips before sending (large and not needed)
+BULKY_KEYS = (
+    "ata_sct_temperature_history", "ata_log_directory", "nvme_power_states",
+    "nvme_optional_admin_commands", "nvme_optional_nvm_commands", "nvme_log_page_attributes",
+    "nvme_firmware_update_capabilities", "local_time",
+)
+
+
+@dataclass(slots=True)
+class SelfTestEntry:
+    test_type: str            # "Short offline", "Extended offline", "Short" (NVMe) ...
+    status: str               # "Completed without error", "Aborted by host" ...
+    passed: bool | None       # True/False; None = test aborted (not a disk error)
+    lifetime_hours: int | None
+    lba_first_error: int | None = None
+
+
+@dataclass(slots=True)
+class DiskSnapshot:
+    dev: str                              # sda, nvme0n1 (name on the PC at report time)
+    protocol: str | None = None           # ATA / NVMe / SCSI
+    model: str | None = None
+    family: str | None = None
+    serial: str | None = None
+    firmware: str | None = None
+    wwn: str | None = None
+    size_bytes: int | None = None
+    rotation_rate: int | None = None      # 0 = SSD, None = unknown
+    form_factor: str | None = None
+    standby: bool = False                 # disk was asleep and not woken: no SMART data
+    exit_status: int | None = None
+    smart_passed: bool | None = None
+    temperature: int | None = None
+    power_on_hours: int | None = None
+    power_cycles: int | None = None
+    realloc: int | None = None
+    pending: int | None = None
+    offline_unc: int | None = None
+    reported_unc: int | None = None
+    crc: int | None = None
+    load_cycles: int | None = None
+    start_stops: int | None = None
+    spin_retry: int | None = None
+    cmd_timeout: int | None = None
+    ata_errors: int | None = None         # number of ATA error log entries
+    interface_speed: str | None = None    # current SATA speed, "6.0 Gb/s"
+    interface_speed_bps: int | None = None
+    interface_speed_max_bps: int | None = None
+    percentage_used: int | None = None    # SSD wear, % (NVMe percentage_used / SATA endurance_used)
+    nvme_available_spare: int | None = None
+    nvme_spare_threshold: int | None = None
+    nvme_media_errors: int | None = None
+    nvme_critical_warning: int | None = None
+    nvme_unsafe_shutdowns: int | None = None
+    nvme_err_log_entries: int | None = None
+    data_read_bytes: int | None = None
+    data_written_bytes: int | None = None
+    selftest_running: bool = False
+    selftest_remaining: int | None = None  # % remaining
+    short_minutes: int | None = None
+    extended_minutes: int | None = None
+    attrs: dict[int, dict] = field(default_factory=dict)
+    selftests: list[SelfTestEntry] = field(default_factory=list)
+    messages: list[str] = field(default_factory=list)
+
+    @property
+    def key(self) -> str | None:
+        """Permanent disk key: model + serial number (a disk can be moved to another PC)."""
+        if self.serial:
+            return f"{(self.model or '?').strip()}|{self.serial.strip()}"
+        if self.wwn:
+            return f"wwn|{self.wwn}"
+        return None
+
+    @property
+    def is_ssd(self) -> bool:
+        return self.protocol == "NVMe" or self.rotation_rate == 0
+
+
+def _int(v) -> int | None:
+    if isinstance(v, bool):
+        return int(v)
+    if isinstance(v, int):
+        return v
+    if isinstance(v, float):
+        return int(v)
+    if isinstance(v, str):
+        s = v.strip().split()[0] if v.strip() else ""
+        return int(s) if s.isdigit() else None
+    return None
+
+
+def _get(d, *path):
+    for p in path:
+        if isinstance(d, dict):
+            d = d.get(p)
+        elif isinstance(d, list) and isinstance(p, int) and -len(d) <= p < len(d):
+            d = d[p]
+        else:
+            return None
+    return d
+
+
+def _raw(attr: dict) -> int | None:
+    """raw.value of an ATA attribute. For 194/190 (temperature) raw.value has min/max packed into the high
+    bytes, so the first number of raw.string is used."""
+    raw = attr.get("raw") or {}
+    if attr.get("id") in (190, 194):
+        return _int(raw.get("string"))
+    return _int(raw.get("value"))
+
+
+def _standby(j: dict) -> bool:
+    msgs = " ".join(str(m.get("string", "")) for m in (_get(j, "smartctl", "messages") or []) if isinstance(m, dict))
+    if any(w in msgs.upper() for w in ("STANDBY", "SLEEP")) and "smart_status" not in j:
+        return True
+    mode = str(_get(j, "power_mode", "string") or "").upper()  # newer smartctl
+    return mode in ("STANDBY", "SLEEP")
+
+
+def _selftests_ata(j: dict) -> list[SelfTestEntry]:
+    log = _get(j, "ata_smart_self_test_log", "extended") or _get(j, "ata_smart_self_test_log", "standard") or {}
+    out = []
+    for t in log.get("table") or []:
+        st = t.get("status") or {}
+        txt = str(st.get("string", ""))
+        passed = st.get("passed")
+        if passed is None and ("abort" in txt.lower() or "interrupt" in txt.lower()):
+            passed = None
+        elif passed is None:
+            passed = "without error" in txt.lower()
+        out.append(SelfTestEntry(
+            test_type=str(_get(t, "type", "string") or "?"),
+            status=txt or "?",
+            passed=passed,
+            lifetime_hours=_int(t.get("lifetime_hours")),
+            lba_first_error=_int(t.get("lba")),
+        ))
+    return out
+
+
+def _selftests_nvme(j: dict) -> list[SelfTestEntry]:
+    out = []
+    for t in _get(j, "nvme_self_test_log", "table") or []:
+        res = t.get("self_test_result") or {}
+        code = _int(res.get("value"))
+        txt = str(res.get("string", "?"))
+        if code == 0:
+            passed = True
+        elif code in (1, 2, 3, 4):   # 1-4: aborted by command / reset / namespace removal / format: not a disk failure
+            passed = None
+        else:
+            passed = False
+        out.append(SelfTestEntry(
+            test_type=str(_get(t, "self_test_code", "string") or "?"),
+            status=txt,
+            passed=passed,
+            lifetime_hours=_int(t.get("power_on_hours")),
+            lba_first_error=_int(t.get("lba")),
+        ))
+    return out
+
+
+def parse(dev: str, j: dict) -> DiskSnapshot:
+    """smartctl JSON -> DiskSnapshot. dev is the device name on the PC (sda, nvme0n1)."""
+    s = DiskSnapshot(dev=dev)
+    s.exit_status = _int(_get(j, "smartctl", "exit_status"))
+    s.messages = [str(m.get("string")) for m in (_get(j, "smartctl", "messages") or []) if isinstance(m, dict)][:10]
+    s.protocol = _get(j, "device", "protocol")
+    s.model = (j.get("model_name") or _get(j, "scsi_model_name") or None)
+    s.family = j.get("model_family")
+    s.serial = j.get("serial_number")
+    s.firmware = j.get("firmware_version")
+    w = j.get("wwn")
+    if isinstance(w, dict) and w.get("id") is not None:
+        s.wwn = f"{w.get('naa', 0)}-{w.get('oui', 0):x}-{w.get('id', 0):x}"
+    s.size_bytes = _int(_get(j, "user_capacity", "bytes")) or _int(j.get("nvme_total_capacity"))
+    s.rotation_rate = _int(j.get("rotation_rate"))
+    if s.protocol == "NVMe" and s.rotation_rate is None:
+        s.rotation_rate = 0
+    s.form_factor = _get(j, "form_factor", "name")
+    s.standby = _standby(j)
+    if s.standby:
+        return s
+
+    sp = _get(j, "smart_status", "passed")
+    s.smart_passed = sp if isinstance(sp, bool) else None
+    s.temperature = _int(_get(j, "temperature", "current"))
+    s.power_on_hours = _int(_get(j, "power_on_time", "hours"))
+    s.power_cycles = _int(j.get("power_cycle_count"))
+    s.interface_speed = _get(j, "interface_speed", "current", "string")
+    for k, name in (("current", "interface_speed_bps"), ("max", "interface_speed_max_bps")):
+        u, b = _int(_get(j, "interface_speed", k, "units_per_second")), _int(_get(j, "interface_speed", k, "bits_per_unit"))
+        if u is not None and b is not None:
+            setattr(s, name, u * b)
+
+    # --- ATA ---
+    for a in _get(j, "ata_smart_attributes", "table") or []:
+        aid = _int(a.get("id"))
+        if aid is None:
+            continue
+        s.attrs[aid] = {
+            "name": a.get("name"), "value": _int(a.get("value")), "worst": _int(a.get("worst")),
+            "thresh": _int(a.get("thresh")), "raw": _raw(a), "when_failed": a.get("when_failed") or "",
+            "prefail": bool(_get(a, "flags", "prefailure")),
+        }
+    raw = lambda i: s.attrs[i]["raw"] if i in s.attrs else None  # noqa: E731
+    s.realloc, s.pending, s.offline_unc = raw(ATTR_REALLOC), raw(ATTR_PENDING), raw(ATTR_OFFLINE_UNC)
+    s.reported_unc, s.crc, s.load_cycles = raw(ATTR_REPORTED_UNC), raw(ATTR_CRC), raw(ATTR_LOAD_CYCLES)
+    s.start_stops, s.spin_retry, s.cmd_timeout = raw(ATTR_START_STOP), raw(ATTR_SPIN_RETRY), raw(ATTR_CMD_TIMEOUT)
+    if s.temperature is None:
+        s.temperature = raw(194) if 194 in s.attrs else raw(190)
+    if s.power_on_hours is None and 9 in s.attrs:
+        s.power_on_hours = raw(9)
+    el = j.get("ata_smart_error_log")
+    if isinstance(el, dict):
+        s.ata_errors = _int(_get(el, "extended", "count")) if _get(el, "extended") else _int(_get(el, "summary", "count"))
+    st = _get(j, "ata_smart_data", "self_test", "status") or {}
+    stv = _int(st.get("value"))
+    if stv is not None and (stv >> 4) == 0xF:
+        s.selftest_running = True
+        s.selftest_remaining = _int(st.get("remaining_percent"))
+    s.short_minutes = _int(_get(j, "ata_smart_data", "self_test", "polling_minutes", "short"))
+    s.extended_minutes = _int(_get(j, "ata_smart_data", "self_test", "polling_minutes", "extended"))
+    if s.protocol == "ATA" or s.attrs:
+        s.selftests = _selftests_ata(j)
+
+    # --- NVMe ---
+    h = j.get("nvme_smart_health_information_log")
+    if isinstance(h, dict):
+        s.percentage_used = _int(h.get("percentage_used"))
+        s.nvme_available_spare = _int(h.get("available_spare"))
+        s.nvme_spare_threshold = _int(h.get("available_spare_threshold"))
+        s.nvme_media_errors = _int(h.get("media_errors"))
+        s.nvme_critical_warning = _int(h.get("critical_warning"))
+        s.nvme_unsafe_shutdowns = _int(h.get("unsafe_shutdowns"))
+        s.nvme_err_log_entries = _int(h.get("num_err_log_entries"))
+        dr, dw = _int(h.get("data_units_read")), _int(h.get("data_units_written"))
+        s.data_read_bytes = dr * 512000 if dr is not None else None      # 1 unit = 1000 x 512 bytes
+        s.data_written_bytes = dw * 512000 if dw is not None else None
+        if s.power_cycles is None:
+            s.power_cycles = _int(h.get("power_cycles"))
+        if s.power_on_hours is None:
+            s.power_on_hours = _int(h.get("power_on_hours"))
+        if s.temperature is None:
+            s.temperature = _int(h.get("temperature"))
+    op = _get(j, "nvme_self_test_log", "current_self_test_operation", "value")
+    if _int(op):
+        s.selftest_running = True
+        pct = _int(_get(j, "nvme_self_test_log", "current_self_test_completion_percent"))
+        s.selftest_remaining = 100 - pct if pct is not None else None
+    if s.protocol == "NVMe":
+        s.selftests = _selftests_nvme(j)
+        s.short_minutes = s.short_minutes or 2
+        s.extended_minutes = s.extended_minutes or _int(j.get("nvme_extended_self_test_time")) or None
+
+    # SATA written/read (attributes 241/242): the unit depends on the vendor, so it is taken from the attribute
+    # name in the smartctl drive database; an unknown name is not converted (empty is better than wrong).
+    for aid, fld in ((241, "data_written_bytes"), (242, "data_read_bytes")):
+        if getattr(s, fld) is None and aid in s.attrs and s.attrs[aid]["raw"] is not None:
+            unit = _LBA_UNITS.get(str(s.attrs[aid]["name"]))
+            if unit:
+                setattr(s, fld, s.attrs[aid]["raw"] * unit)
+    if s.percentage_used is None:
+        s.percentage_used = _int(_get(j, "endurance_used", "current_percent"))
+    return s
+
+
+_LBA_UNITS = {
+    "Total_LBAs_Written": 512, "Total_LBAs_Read": 512,
+    "Host_Writes_32MiB": 32 << 20, "Host_Reads_32MiB": 32 << 20,
+    "Host_Writes_MiB": 1 << 20, "Host_Reads_MiB": 1 << 20,
+    "Host_Writes_GiB": 1 << 30, "Host_Reads_GiB": 1 << 30,
+    "Lifetime_Writes_GiB": 1 << 30, "Lifetime_Reads_GiB": 1 << 30,
+}
+
+
+def latest_selftest(s: DiskSnapshot) -> SelfTestEntry | None:
+    """Newest self-test log entry (smartctl lists it first)."""
+    return s.selftests[0] if s.selftests else None

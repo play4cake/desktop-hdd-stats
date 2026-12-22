@@ -1,0 +1,13 @@
+# real settings with your passwords and keys: never publish them
+*.env
+.env*
+!.env.example
+compose.override.yaml
+__pycache__/
+*.pyc
+# editor leftovers
+*.bak
+*.old
+*.save
+*~
+*.sw?

@@ -1,0 +1,35 @@
+# Alert rules, optional: the service already writes to Telegram about the disks. These watch the service itself
+# and repeat the worst disk states for Alertmanager users. Put the file next to prometheus.yml and add it to rule_files.
+groups:
+  - name: desktop-hdd-stats
+    rules:
+      - alert: DesktopHddStatsDown
+        expr: up{job="desktop-hdd-stats"} == 0 or desktop_hdd_stats_up == 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "desktop-hdd-stats does not work: no reports, no messages"
+      - alert: DesktopHddTelegramStuck
+        expr: desktop_hdd_stats_notifications{state="pending"} > 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "desktop-hdd-stats can't send {{ $value }} messages to Telegram"
+      - alert: DesktopHddSmartFailed
+        expr: smartctl_device_smart_status{job="desktop-hdd-stats"} == 0
+        for: 0m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.host }} {{ $labels.device }}: SMART status FAILED"
+      - alert: DesktopHddBadSectors
+        expr: smartctl_device_attribute{job="desktop-hdd-stats", attribute_id=~"5|197|198", attribute_value_type="raw"} > 0
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.host }} {{ $labels.device }}: {{ $labels.attribute_name }} = {{ $value }}"
+      - alert: DesktopHddHot
+        expr: smartctl_device_temperature{job="desktop-hdd-stats", temperature_type="current"} >= 55
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.host }} {{ $labels.device }}: {{ $value }}°C"

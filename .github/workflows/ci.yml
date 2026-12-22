@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: hddstats_test
+          POSTGRES_USER: hddstats
+          POSTGRES_PASSWORD: test
+        ports: ["127.0.0.1:5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hddstats" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Python packages
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -q -r requirements.txt
+
+      - name: Unit tests and the PostgreSQL test
+        env:
+          HDD_TEST_PG: host=127.0.0.1 port=5432 dbname=hddstats_test user=hddstats password=test
+          HDD_TEST_PG_DESTRUCTIVE: "1"
+        run: .venv/bin/python -W error::ResourceWarning -m unittest -v 2>&1 | tail -40
+
+      - name: Dashboards are built from the current script
+        run: python3 tools/make-dashboards.py --check
+
+      - name: ShellCheck
+        run: shellcheck agent/install.sh agent/uninstall.sh deploy/postgres/init-grafana-role.sh
+
+      - name: Quadlet files
+        run: |
+          mkdir /tmp/units
+          cp deploy/quadlet/* /tmp/units/
+          sudo QUADLET_UNIT_DIRS=/tmp/units /usr/libexec/podman/quadlet -dryrun > /tmp/units/out
+          test "$(grep -c '^ExecStart=.*podman run' /tmp/units/out)" = 2
+
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start PostgreSQL and the service (the image build runs the unit tests)
+        run: |
+          sed -e 's/^PG_PASSWORD=$/PG_PASSWORD=ci-test-password/' \
+              -e 's/^GRAFANA_DB_PASSWORD=$/GRAFANA_DB_PASSWORD=ci-grafana-password/' \
+              -e 's/^TG_DRY_RUN=0$/TG_DRY_RUN=1/' .env.example > .env
+          docker compose up -d --build --quiet-pull
+          for i in $(seq 60); do
+            curl -fs http://127.0.0.1:9888/health >/dev/null && break
+            sleep 2
+          done
+          curl -fs http://127.0.0.1:9888/status
+
+      - name: A PC, a report from a real smartctl sample, metrics, the Grafana role
+        run: |
+          set -e
+          key="$(docker compose exec -T hddstats python -m hddstats host-add ci-pc)"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST --data '{}' http://127.0.0.1:8088/api/v1/report)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer wrong-key-wrong-key' \
+            --data '{}' http://127.0.0.1:8088/api/v1/report)" = 401
+          python3 tools/make-report.py ci-pc tests/samples/ata-wd-1t.json > /tmp/report.json
+          code="$(curl -s -o /tmp/answer -w '%{http_code}' -X POST -H "Authorization: Bearer $key" \
+            -H 'Content-Type: application/json' --data-binary @/tmp/report.json http://127.0.0.1:8088/api/v1/report)"
+          cat /tmp/answer; echo
+          test "$code" = 200
+          docker compose exec -T hddstats python -m hddstats host-list | grep -q 'ci-pc'
+          curl -fs http://127.0.0.1:9888/metrics | grep -q 'smartctl_device_temperature{host="ci-pc"'
+          docker compose exec -T -e PGPASSWORD=ci-grafana-password postgres \
+            psql -U hddstats_grafana -d hddstats -h 127.0.0.1 -Atc 'SELECT count(*) FROM disks' | grep -qx 1
+          ! docker compose exec -T -e PGPASSWORD=ci-grafana-password postgres \
+            psql -U hddstats_grafana -d hddstats -h 127.0.0.1 -Atc 'SELECT token_sha256 FROM hosts' 2>/dev/null
+          sleep 10
+          docker compose logs hddstats | grep -q 'TG_DRY_RUN'
+
+      - name: Logs
+        if: failure()
+        run: docker compose logs --tail 80

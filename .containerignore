@@ -1,0 +1,12 @@
+.git
+.github
+.env
+*.env
+**/__pycache__
+deploy
+dashboards
+docs
+tools
+compose.yaml
+README.md
+CHANGELOG.md
