@@ -4,6 +4,7 @@
 
 - Dependabot also watches the Python packages, the base image and the images in `compose.yaml` (new PostgreSQL major
   versions are skipped: they need a dump and restore).
+- Dependencies (Dependabot): the base image is `python:3.15-alpine` (was 3.13), `psycopg[binary]>=3.3.10`, `tzdata>=2026.6`.
 - Dashboards: the overheat hint and the temperature description name `OVERHEAT_C` / `OVERHEAT_CLEAR_C` instead of a fixed 55°.
 - Dashboards: the self-test text goes into SQL through the same quoting as the other texts.
 - SECURITY.md: the kernel log lines about disk errors are part of the stored data.
