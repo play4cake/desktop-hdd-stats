@@ -32,7 +32,8 @@
 ## What the data gives away
 
 The database and the metrics hold the names of your PCs, disk models and serial numbers, hours of work and
-the history of errors. Treat dumps of the database and screenshots of the dashboard the same way.
+the history of errors, including lines of the kernel log about disk I/O errors (up to 5 lines of 200 characters
+per event; they also go to Telegram). Treat dumps of the database and screenshots of the dashboard the same way.
 
 ## Reporting a vulnerability
 
