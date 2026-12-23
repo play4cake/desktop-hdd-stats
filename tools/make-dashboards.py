@@ -61,7 +61,7 @@ TX = {
         "iface": "interface", "last_selftest": "last self-test", "selftest_ago": "self-test, h ago",
         "data_at": "data from", "fw": "firmware", "temp_now": "Temperature now (PCs that are on)",
         "history_row": "History (points = agent reports; a gap = the PC was off)", "temps": "Disk temperature",
-        "temps_desc": "Telegram warns at 55°, \"back to normal\" at 50°",
+        "temps_desc": "Telegram warns at OVERHEAT_C (55° by default), \"back to normal\" at OVERHEAT_CLEAR_C (50°)",
         "bad_hist": "Bad sectors: 5 + 197 + 198 (only disks that have them)", "no_disks_ok": "no disk has any ✅",
         "bad_hist_desc": "Growth means: get a new disk ready. Telegram writes at every growth",
         "crc_hist": "CRC errors (199): cable or port",
@@ -96,7 +96,7 @@ TX = {
         "hint_failing": "The disk itself reports a failure — copy the data now and replace it",
         "hint_attr_failed_past": "An attribute once reached its threshold — keep an eye on it; if it happens again, replace",
         "hint_link_speed_drop": "SATA runs slower than it can: cable or port",
-        "hint_overheat": "Above 55° — airflow, dust, space in the case",
+        "hint_overheat": "Above OVERHEAT_C (55° by default) — airflow, dust, space in the case",
         "hint_wear": "The SSD is wearing out — plan a replacement, keep a backup",
         "hint_nvme_critical_warning": "The NVMe set a critical warning — backup and replace",
         "hint_smartd": "A smartd message — read the text; if it repeats, check the disk",
@@ -132,7 +132,7 @@ TX = {
         "selftest_ago": "самотест, ч назад", "data_at": "данные от", "fw": "прошивка",
         "temp_now": "Температура сейчас (включённые ПК)",
         "history_row": "История (точки - отчёты агента; разрыв линии - ПК выключен)", "temps": "Температура дисков",
-        "temps_desc": "Порог сообщения о перегреве - 55°, «снова норма» - 50°",
+        "temps_desc": "Порог сообщения о перегреве - OVERHEAT_C (по умолчанию 55°), «снова норма» - OVERHEAT_CLEAR_C (50°)",
         "bad_hist": "Плохие сектора: 5 + 197 + 198 (только диски, где они есть)", "no_disks_ok": "ни у одного диска ✅",
         "bad_hist_desc": "Рост - повод готовить замену диска. Сообщение в Telegram приходит при каждом росте",
         "crc_hist": "CRC-ошибки (199): кабель или порт",
@@ -167,7 +167,7 @@ TX = {
         "hint_failing": "Диск сам сообщает об отказе — срочно скопировать данные и менять",
         "hint_attr_failed_past": "Атрибут когда-то доходил до порога — следить; повторится — менять",
         "hint_link_speed_drop": "SATA работает медленнее, чем может: кабель или порт",
-        "hint_overheat": "Выше 55° — обдув, пыль, место в корпусе",
+        "hint_overheat": "Выше OVERHEAT_C (по умолчанию 55°) — обдув, пыль, место в корпусе",
         "hint_wear": "SSD изнашивается — планировать замену, держать бэкап",
         "hint_nvme_critical_warning": "NVMe выставил критичный флаг — бэкап и замена",
         "hint_smartd": "Сообщение smartd — смотри текст; повторяется — проверить диск",
@@ -348,7 +348,7 @@ class Builder:
         # --- what the problems are: the tiles "problems in 7 days" and "self-tests with remarks" explained ---
         # A self-test of the last 7 days is already an event (selftest_done), so selftest_runs adds only older runs.
         lit = lambda s: s.replace("'", "''")      # noqa: E731  (text inside an SQL string literal)
-        selftest_msg = T["pr_selftest"].format(ok="' || (r.total - r.problems) || '", total="' || r.total || '")
+        selftest_msg = lit(T["pr_selftest"]).format(ok="' || (r.total - r.problems) || '", total="' || r.total || '")
         hints = [("kind IN ('selftest_done', 'selftest_run')", "hint_selftest"), ("kind = 'kernel_io'", "hint_kernel_io"),
                  ("kind = 'disk_missing'", "hint_disk_missing"), ("kind = 'attr_growth'", "hint_attr_growth"),
                  ("kind IN ('attr_failing', 'health_failed')", "hint_failing"),

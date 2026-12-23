@@ -4,3 +4,22 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # Python packages of the server (requirements.txt)
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+  # The base image of the server (Containerfile)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+  # PostgreSQL and Caddy in compose.yaml
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # A new PostgreSQL major version needs a dump and restore, not just a new tag
+      - dependency-name: "*postgres"
+        update-types: ["version-update:semver-major"]
