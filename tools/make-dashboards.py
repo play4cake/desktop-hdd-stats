@@ -83,6 +83,23 @@ TX = {
         "tg_msgs": "Telegram messages (last 30)", "created": "created", "sent_at": "sent", "tries": "tries",
         "sent": "sent", "replaced": "replaced by result", "queued": "queued", "not_sent": "not sent",
         "annot": "Disk problems", "tz_label": "Time zone",
+        "pr_title": "What the problems are: warning/critical events in 7 days + self-tests with remarks in 30 days",
+        "pr_desc": "Explains the tiles above; the full log is in Events below", "pr_none": "no problems ✅",
+        "pr_what": "what", "pr_details": "details", "pr_todo": "what to do",
+        "pr_selftest": ": self-test — {ok}/{total} passed", "pr_missing": "no result in the disk log",
+        "pr_running": "did not finish in time", "pr_passed": "passed",
+        "pr_passed_smart": "passed, but SMART shows problems", "pr_devices": "devices: ", "pr_type": "type: ",
+        "hint_selftest": "❓ — the disk logged no result: the test was cut off (shutdown, sleep) or the controller/adapter does not pass self-tests through; ❌ — surface error, get a replacement ready. Runs again in 7 days",
+        "hint_kernel_io": "The link to the disk failed (link reset, Handshk, CRC): check the SATA cable and power, the port, the adapter; if 5/197/198 grow too, it is the disk itself",
+        "hint_disk_missing": "The system does not see the disk: cable, power, adapter or a dead disk",
+        "hint_attr_growth": "A SMART error counter is growing — see the Disks table; growing 5/197/198 means get a replacement ready",
+        "hint_failing": "The disk itself reports a failure — copy the data now and replace it",
+        "hint_attr_failed_past": "An attribute once reached its threshold — keep an eye on it; if it happens again, replace",
+        "hint_link_speed_drop": "SATA runs slower than it can: cable or port",
+        "hint_overheat": "Above 55° — airflow, dust, space in the case",
+        "hint_wear": "The SSD is wearing out — plan a replacement, keep a backup",
+        "hint_nvme_critical_warning": "The NVMe set a critical warning — backup and replace",
+        "hint_smartd": "A smartd message — read the text; if it repeats, check the disk",
     },
     "ru": {
         "title": "Диски ПК (SMART)", "pc": "ПК", "service_row": "Сервис (desktop-hdd-stats)",
@@ -137,6 +154,23 @@ TX = {
         "tg_msgs": "Сообщения Telegram (последние 30)", "created": "создано", "sent_at": "отправлено", "tries": "попыток",
         "sent": "отправлено", "replaced": "заменено итогом", "queued": "в очереди", "not_sent": "не отправлено",
         "annot": "Проблемы с дисками", "tz_label": "Часовой пояс",
+        "pr_title": "Что за проблемы: события warning/critical за 7 дней + самотесты с замечаниями за 30 дней",
+        "pr_desc": "Расшифровка плиток выше; полный журнал - в разделе «События» внизу", "pr_none": "проблем нет ✅",
+        "pr_what": "что", "pr_details": "подробности", "pr_todo": "что делать",
+        "pr_selftest": ": самотест — {ok}/{total} без ошибок", "pr_missing": "итога нет в журнале диска",
+        "pr_running": "не успел завершиться", "pr_passed": "без ошибок",
+        "pr_passed_smart": "без ошибок, но в SMART есть проблемы", "pr_devices": "устройства: ", "pr_type": "тип: ",
+        "hint_selftest": "❓ — диск не записал итог: тест прервали (выключение, сон) или контроллер/переходник не пропускает самотест; ❌ — ошибка поверхности, готовить замену. Повтор через 7 дней",
+        "hint_kernel_io": "Сбой связи с диском (сброс линка, Handshk, CRC): проверить кабель SATA и питание, порт, переходник; если вместе растут 5/197/198 — виноват сам диск",
+        "hint_disk_missing": "Диск не виден системе: кабель, питание, переходник или отказ диска",
+        "hint_attr_growth": "Растёт счётчик ошибок SMART — смотри таблицу «Диски»; рост 5/197/198 — готовить замену",
+        "hint_failing": "Диск сам сообщает об отказе — срочно скопировать данные и менять",
+        "hint_attr_failed_past": "Атрибут когда-то доходил до порога — следить; повторится — менять",
+        "hint_link_speed_drop": "SATA работает медленнее, чем может: кабель или порт",
+        "hint_overheat": "Выше 55° — обдув, пыль, место в корпусе",
+        "hint_wear": "SSD изнашивается — планировать замену, держать бэкап",
+        "hint_nvme_critical_warning": "NVMe выставил критичный флаг — бэкап и замена",
+        "hint_smartd": "Сообщение smartd — смотри текст; повторяется — проверить диск",
     },
 }
 
@@ -231,6 +265,12 @@ class Builder:
     def dec(n):
         return {"id": "decimals", "value": n}
 
+    @staticmethod
+    def width(px):
+        return {"id": "custom.width", "value": px}
+
+    WRAP = {"id": "custom.wrapText", "value": True}
+
     def bg(self, *pairs):
         return [{"id": "custom.cellOptions", "value": {"type": "color-background", "mode": "basic"}},
                 {"id": "thresholds", "value": {"mode": "absolute", "steps": self.steps(*pairs)}}]
@@ -263,47 +303,98 @@ class Builder:
         P += [
             self.stat(T["ingest"], [self.tgt(f"min(up{{{J}}}) * min(desktop_hdd_stats_up{{{J}}})", instant=True)], 0, y, 3,
                       mappings=updown, st=S((RED, None), (GREEN, 1)), no_value="OFFLINE", desc=T["ingest_desc"]),
-            self.stat(T["online_pcs"], [self.tgt(f"sum(desktop_hdd_host_online{{{J}}})", instant=True)], 3, y, 3,
+            self.stat(T["online_pcs"], [self.tgt(f"sum(desktop_hdd_host_online{{{J}}})", instant=True)], 3, y, 2,
                       color_mode="value", st=S((TEXT, None)), desc=T["online_desc"]),
             self.stat(T["reports24"], [self.tgt(f"sum(increase(desktop_hdd_reports_total{{{J}}}[24h]))", instant=True)],
-                      6, y, 3, decimals=0, color_mode="value", st=S((GREEN, None))),
+                      5, y, 2, decimals=0, color_mode="value", st=S((GREEN, None))),
             self.stat(T["rejected24"], [self.tgt(f'sum(increase(desktop_hdd_stats_requests_total{{{J}, result!~"ok|duplicate"}}[24h]))',
-                                                 instant=True)], 9, y, 3, decimals=0, no_value="0",
+                                                 instant=True)], 7, y, 3, decimals=0, no_value="0",
                       st=S((GREEN, None), (ORANGE, 1), (RED, 20)), desc=T["rejected_desc"]),
             self.stat(T["tg_pending"], [self.tgt(f'desktop_hdd_stats_notifications{{{J}, state="pending"}}', instant=True)],
-                      12, y, 3, no_value="0", st=S((GREEN, None), (ORANGE, 1), (RED, 10))),
+                      10, y, 3, no_value="0", st=S((GREEN, None), (ORANGE, 1), (RED, 10))),
             self.stat(T["tg_failed"], [self.tgt(f'desktop_hdd_stats_notifications{{{J}, state="failed"}}', instant=True)],
-                      15, y, 3, no_value="0", st=S((GREEN, None), (RED, 1)), desc=T["tg_failed_desc"]),
-            self.stat(T["uptime"], [self.tgt(f"desktop_hdd_stats_uptime_seconds{{{J}}}", instant=True)], 18, y, 3, unit="s",
+                      13, y, 3, no_value="0", st=S((GREEN, None), (RED, 1)), desc=T["tg_failed_desc"]),
+            self.stat(T["uptime"], [self.tgt(f"desktop_hdd_stats_uptime_seconds{{{J}}}", instant=True)], 16, y, 3, unit="s",
                       decimals=0, color_mode="value", st=S((TEXT, None))),
-            self.stat(T["version"], [self.tgt(f"desktop_hdd_stats_info{{{J}}}", "{{version}}", instant=True)], 21, y, 3,
+            self.stat(T["version"], [self.tgt(f"desktop_hdd_stats_info{{{J}}}", "{{version}}", instant=True)], 19, y, 3,
                       text_mode="name", color_mode="value", st=S((PURPLE, None))),
         ]
         y += 4
         DH = f"disks d JOIN hosts h ON h.id = d.host_id WHERE {HOSTF}"
         P += [
             self.stat(T["disks"], [self.sql(f"SELECT count(*) FROM {DH}")], 0, y, 3, ds=PG, color_mode="value", st=S((TEXT, None))),
-            self.stat(T["bad_disks"], [self.sql(f"SELECT count(*) FROM {DH} AND {BAD} > 0")], 3, y, 3, ds=PG,
+            self.stat(T["bad_disks"], [self.sql(f"SELECT count(*) FROM {DH} AND {BAD} > 0")], 3, y, 2, ds=PG,
                       st=S((GREEN, None), (RED, 1)), desc=T["bad_desc"]),
-            self.stat(T["failed"], [self.sql(f"SELECT count(*) FROM {DH} AND d.smart_passed = false")], 6, y, 3, ds=PG,
+            self.stat(T["failed"], [self.sql(f"SELECT count(*) FROM {DH} AND d.smart_passed = false")], 5, y, 2, ds=PG,
                       st=S((GREEN, None), (RED, 1))),
-            self.stat(T["missing"], [self.sql(f"SELECT count(*) FROM {DH} AND d.missing_count >= 2")], 9, y, 3, ds=PG,
+            self.stat(T["missing"], [self.sql(f"SELECT count(*) FROM {DH} AND d.missing_count >= 2")], 7, y, 3, ds=PG,
                       st=S((GREEN, None), (ORANGE, 1))),
             self.stat(T["hottest"], [self.sql(f"SELECT max(d.temperature) FROM {DH} AND d.last_data_at > now() - {ONLINE} "
-                                              "AND NOT d.standby")], 12, y, 3, ds=PG, unit="celsius", no_value=T["pcs_off"],
+                                              "AND NOT d.standby")], 10, y, 3, ds=PG, unit="celsius", no_value=T["pcs_off"],
                       st=S((GREEN, None), (YELLOW, 45), (ORANGE, 50), (RED, 55))),
             self.stat(T["problems7"], [self.sql(f"SELECT count(*) FROM events e JOIN hosts h ON h.id = e.host_id WHERE {HOSTF} "
                                                 "AND e.severity IN ('warning', 'critical') AND e.ts > now() - interval '7 days'")],
-                      15, y, 3, ds=PG, st=S((GREEN, None), (ORANGE, 1), (RED, 5)), desc=T["problems7_desc"]),
+                      13, y, 3, ds=PG, st=S((GREEN, None), (ORANGE, 1), (RED, 5)), desc=T["problems7_desc"]),
             self.stat(T["last_test"], [self.sql(f"SELECT extract(epoch FROM now() - max(r.started_at)) FROM selftest_runs r "
-                                                f"JOIN hosts h ON h.id = r.host_id WHERE {HOSTF}")], 18, y, 3, ds=PG, unit="s",
+                                                f"JOIN hosts h ON h.id = r.host_id WHERE {HOSTF}")], 16, y, 3, ds=PG, unit="s",
                       decimals=0, color_mode="value", no_value=T["never"],
                       st=S((GREEN, None), (ORANGE, 8 * 86400), (RED, 15 * 86400)), desc=T["last_test_desc"]),
             self.stat(T["tests_bad"], [self.sql(f"SELECT count(*) FROM selftest_runs r JOIN hosts h ON h.id = r.host_id "
                                                 f"WHERE {HOSTF} AND r.problems > 0 AND r.started_at > now() - interval '30 days'")],
-                      21, y, 3, ds=PG, st=S((GREEN, None), (ORANGE, 1))),
+                      19, y, 3, ds=PG, st=S((GREEN, None), (ORANGE, 1))),
         ]
         y += 4
+
+        # --- what the problems are: the tiles "problems in 7 days" and "self-tests with remarks" explained ---
+        # A self-test of the last 7 days is already an event (selftest_done), so selftest_runs adds only older runs.
+        lit = lambda s: s.replace("'", "''")      # noqa: E731  (text inside an SQL string literal)
+        selftest_msg = T["pr_selftest"].format(ok="' || (r.total - r.problems) || '", total="' || r.total || '")
+        hints = [("kind IN ('selftest_done', 'selftest_run')", "hint_selftest"), ("kind = 'kernel_io'", "hint_kernel_io"),
+                 ("kind = 'disk_missing'", "hint_disk_missing"), ("kind = 'attr_growth'", "hint_attr_growth"),
+                 ("kind IN ('attr_failing', 'health_failed')", "hint_failing"),
+                 ("kind = 'attr_failed_past'", "hint_attr_failed_past"), ("kind = 'link_speed_drop'", "hint_link_speed_drop"),
+                 ("kind = 'overheat'", "hint_overheat"), ("kind IN ('ssd_wear', 'ssd_spare_used', 'nvme_spare_low')", "hint_wear"),
+                 ("kind = 'nvme_critical_warning'", "hint_nvme_critical_warning"), ("kind = 'smartd'", "hint_smartd")]
+        when = "\n".join(f"    WHEN {c} THEN '{lit(T[k])}'" for c, k in hints)
+        P.append(self.table(T["pr_title"], f"""WITH p AS (
+  SELECT e.ts, h.name AS host, d.device AS dev, e.severity, e.kind, e.message, e.details
+  FROM events e LEFT JOIN hosts h ON h.id = e.host_id LEFT JOIN disks d ON d.id = e.disk_id
+  WHERE (h.name IN ($host) OR h.name IS NULL) AND e.severity IN ('warning', 'critical') AND e.ts > now() - interval '7 days'
+  UNION ALL
+  SELECT r.started_at, h.name, NULL, 'warning', 'selftest_run', r.kind || '{selftest_msg}',
+         jsonb_build_object('results', r.results)
+  FROM selftest_runs r JOIN hosts h ON h.id = r.host_id
+  WHERE {HOSTF} AND r.problems > 0 AND r.started_at > now() - interval '30 days'
+    AND r.started_at <= now() - interval '7 days'
+)
+SELECT ts AS "{q(T['time'])}", host AS "{q(T['pc'])}", severity AS "{q(T['severity'])}", message AS "{q(T['pr_what'])}",
+  CASE
+    WHEN kind IN ('selftest_done', 'selftest_run') THEN (
+      SELECT string_agg((x->>'dev') || ' ' || (x->>'icon') || ' ' || CASE
+               WHEN x->>'state' = 'missing' THEN '{lit(T['pr_missing'])}'
+               WHEN x->>'state' = 'running' THEN '{lit(T['pr_running'])}'
+               WHEN x->>'passed' = 'true' AND x->>'icon' = '✅' THEN '{lit(T['pr_passed'])}'
+               WHEN x->>'passed' = 'true' THEN '{lit(T['pr_passed_smart'])}'
+               ELSE coalesce(nullif(x->>'status', ''), '{lit(T['aborted'])}') END, ' · ')
+      FROM jsonb_array_elements(coalesce(details->'results', '[]'::jsonb)) x)
+    WHEN kind = 'kernel_io' THEN
+      '{lit(T['pr_devices'])}' || coalesce((SELECT string_agg(key || ' ×' || value, ', ')
+                                            FROM jsonb_each_text(coalesce(details->'by_dev', '{{}}'::jsonb))), '?')
+      || ' · ' || coalesce((SELECT string_agg(regexp_replace(s, '^\\S+ \\S+ kernel: ', ''), ' | ')
+                            FROM jsonb_array_elements_text(coalesce(details->'sample', '[]'::jsonb)) s), '')
+    WHEN kind = 'smartd' THEN '{lit(T['pr_type'])}' || coalesce(details->>'failtype', '?')
+    ELSE coalesce(dev, '')
+  END AS "{q(T['pr_details'])}",
+  CASE
+{when}
+    ELSE ''
+  END AS "{q(T['pr_todo'])}"
+FROM p ORDER BY ts DESC LIMIT 50""", 0, y, 24, 6, overrides=[
+            col(T["time"], unit("dateTimeAsLocal"), self.width(220)), col(T["pc"], self.width(130)),
+            col(T["severity"], *self.vmap(sev), self.width(120)), col(T["pr_what"], self.width(303)),
+            col(T["pr_details"], self.WRAP, self.width(953)), col(T["pr_todo"], self.WRAP, self.width(870)),
+        ], desc=T["pr_desc"], no_value=T["pr_none"]))
+        y += 6
 
         # --- PCs ---
         P.append(self.row(T["pcs_row"], y)); y += 1
@@ -386,7 +477,7 @@ FROM disks d JOIN hosts h ON h.id = d.host_id WHERE {HOSTF} ORDER BY 1, 2""", 0,
             col("SMART", *self.vmap({"PASSED": ("PASSED", GREEN), "FAILED": ("FAILED", RED)})),
             col(T["state"], *self.vmap({"working": (T["working"], GREEN), "asleep": ("💤 " + T["asleep"], BLUE),
                                         "gone": ("❓ " + T["gone"], RED), "nodata": (T["pc_off"], GREY)})),
-            col(T["data_at"], unit("dateTimeFromNow")),
+            col(T["data_at"], unit("dateTimeFromNow")), col(T["model"], self.width(272)),
         ]))
         y += 10
         P.append({"id": self.id(), "type": "bargauge", "title": T["temp_now"], "datasource": PG,

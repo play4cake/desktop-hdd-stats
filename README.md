@@ -147,7 +147,7 @@ The installer puts `smartmontools` in place if it is missing, the agent into `/u
    Grafana must reach PostgreSQL: in [compose.yaml](compose.yaml) uncomment the `ports` of `postgres`, or put Grafana into the same network.
 3. Import [dashboards/desktop-hdd-en.json](dashboards/desktop-hdd-en.json) (or `-ru.json`), then choose the two data sources and your time zone at the top of the dashboard.
 
-On the dashboard: state of the service; PCs with hardware, hours per day and sessions; every disk with its SMART values in colour; temperature, bad sectors, CRC errors and writes over time; self-tests and the logs of the disks; events; Telegram messages.
+On the dashboard: state of the service; what the problems of the last 7 days are, with details and what to do; PCs with hardware, hours per day and sessions; every disk with its SMART values in colour; temperature, bad sectors, CRC errors and writes over time; self-tests and the logs of the disks; events; Telegram messages.
 
 <a id="en-settings"></a>
 ## ⚙️ Settings
@@ -324,7 +324,7 @@ sudo hdd-agent status
 2. Источник PostgreSQL: роль `GRAFANA_ROLE` (`hddstats_grafana`) только читает и не видит хеши ключей ПК. С compose она создаётся при первом старте, если задан `GRAFANA_DB_PASSWORD`; для готовой базы — SQL [в английской части](#en-grafana). Grafana должна доставать до PostgreSQL: раскомментируйте `ports` у `postgres` в [compose.yaml](compose.yaml) или подключите Grafana к той же сети.
 3. Импортируйте [dashboards/desktop-hdd-ru.json](dashboards/desktop-hdd-ru.json) и выберите вверху два источника данных и свой часовой пояс.
 
-На дашборде: состояние сервиса; ПК с железом, временем работы по дням и сеансами; все диски со значениями SMART в цвете; температура, плохие сектора, CRC-ошибки и запись на графиках; самотесты и журналы самих дисков; события; сообщения Telegram.
+На дашборде: состояние сервиса; что за проблемы были за 7 дней, с подробностями и подсказкой, что делать; ПК с железом, временем работы по дням и сеансами; все диски со значениями SMART в цвете; температура, плохие сектора, CRC-ошибки и запись на графиках; самотесты и журналы самих дисков; события; сообщения Telegram.
 
 <a id="ru-settings"></a>
 ## ⚙️ Настройки

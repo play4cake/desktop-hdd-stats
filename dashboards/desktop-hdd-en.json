@@ -201,7 +201,7 @@
    },
    "gridPos": {
     "h": 4,
-    "w": 3,
+    "w": 2,
     "x": 3,
     "y": 1
    },
@@ -264,8 +264,8 @@
    },
    "gridPos": {
     "h": 4,
-    "w": 3,
-    "x": 6,
+    "w": 2,
+    "x": 5,
     "y": 1
    },
    "targets": [
@@ -329,7 +329,7 @@
    "gridPos": {
     "h": 4,
     "w": 3,
-    "x": 9,
+    "x": 7,
     "y": 1
    },
    "targets": [
@@ -402,7 +402,7 @@
    "gridPos": {
     "h": 4,
     "w": 3,
-    "x": 12,
+    "x": 10,
     "y": 1
    },
    "targets": [
@@ -474,7 +474,7 @@
    "gridPos": {
     "h": 4,
     "w": 3,
-    "x": 15,
+    "x": 13,
     "y": 1
    },
    "targets": [
@@ -542,7 +542,7 @@
    "gridPos": {
     "h": 4,
     "w": 3,
-    "x": 18,
+    "x": 16,
     "y": 1
    },
    "targets": [
@@ -606,7 +606,7 @@
    "gridPos": {
     "h": 4,
     "w": 3,
-    "x": 21,
+    "x": 19,
     "y": 1
    },
    "targets": [
@@ -731,7 +731,7 @@
    },
    "gridPos": {
     "h": 4,
-    "w": 3,
+    "w": 2,
     "x": 3,
     "y": 5
    },
@@ -798,8 +798,8 @@
    },
    "gridPos": {
     "h": 4,
-    "w": 3,
-    "x": 6,
+    "w": 2,
+    "x": 5,
     "y": 5
    },
    "targets": [
@@ -866,7 +866,7 @@
    "gridPos": {
     "h": 4,
     "w": 3,
-    "x": 9,
+    "x": 7,
     "y": 5
    },
    "targets": [
@@ -933,7 +933,7 @@
    "gridPos": {
     "h": 4,
     "w": 3,
-    "x": 12,
+    "x": 10,
     "y": 5
    },
    "targets": [
@@ -1009,7 +1009,7 @@
    "gridPos": {
     "h": 4,
     "w": 3,
-    "x": 15,
+    "x": 13,
     "y": 5
    },
    "targets": [
@@ -1080,7 +1080,7 @@
    "gridPos": {
     "h": 4,
     "w": 3,
-    "x": 18,
+    "x": 16,
     "y": 5
    },
    "targets": [
@@ -1153,7 +1153,7 @@
    "gridPos": {
     "h": 4,
     "w": 3,
-    "x": 21,
+    "x": 19,
     "y": 5
    },
    "targets": [
@@ -1210,6 +1210,171 @@
   },
   {
    "id": 18,
+   "type": "table",
+   "title": "What the problems are: warning/critical events in 7 days + self-tests with remarks in 30 days",
+   "description": "Explains the tiles above; the full log is in Events below",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
+   },
+   "gridPos": {
+    "h": 6,
+    "w": 24,
+    "x": 0,
+    "y": 9
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
+     },
+     "refId": "A",
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "WITH p AS (\n  SELECT e.ts, h.name AS host, d.device AS dev, e.severity, e.kind, e.message, e.details\n  FROM events e LEFT JOIN hosts h ON h.id = e.host_id LEFT JOIN disks d ON d.id = e.disk_id\n  WHERE (h.name IN ($host) OR h.name IS NULL) AND e.severity IN ('warning', 'critical') AND e.ts > now() - interval '7 days'\n  UNION ALL\n  SELECT r.started_at, h.name, NULL, 'warning', 'selftest_run', r.kind || ': self-test — ' || (r.total - r.problems) || '/' || r.total || ' passed',\n         jsonb_build_object('results', r.results)\n  FROM selftest_runs r JOIN hosts h ON h.id = r.host_id\n  WHERE h.name IN ($host) AND r.problems > 0 AND r.started_at > now() - interval '30 days'\n    AND r.started_at <= now() - interval '7 days'\n)\nSELECT ts AS \"time\", host AS \"PC\", severity AS \"severity\", message AS \"what\",\n  CASE\n    WHEN kind IN ('selftest_done', 'selftest_run') THEN (\n      SELECT string_agg((x->>'dev') || ' ' || (x->>'icon') || ' ' || CASE\n               WHEN x->>'state' = 'missing' THEN 'no result in the disk log'\n               WHEN x->>'state' = 'running' THEN 'did not finish in time'\n               WHEN x->>'passed' = 'true' AND x->>'icon' = '✅' THEN 'passed'\n               WHEN x->>'passed' = 'true' THEN 'passed, but SMART shows problems'\n               ELSE coalesce(nullif(x->>'status', ''), 'aborted') END, ' · ')\n      FROM jsonb_array_elements(coalesce(details->'results', '[]'::jsonb)) x)\n    WHEN kind = 'kernel_io' THEN\n      'devices: ' || coalesce((SELECT string_agg(key || ' ×' || value, ', ')\n                                            FROM jsonb_each_text(coalesce(details->'by_dev', '{}'::jsonb))), '?')\n      || ' · ' || coalesce((SELECT string_agg(regexp_replace(s, '^\\S+ \\S+ kernel: ', ''), ' | ')\n                            FROM jsonb_array_elements_text(coalesce(details->'sample', '[]'::jsonb)) s), '')\n    WHEN kind = 'smartd' THEN 'type: ' || coalesce(details->>'failtype', '?')\n    ELSE coalesce(dev, '')\n  END AS \"details\",\n  CASE\n    WHEN kind IN ('selftest_done', 'selftest_run') THEN '❓ — the disk logged no result: the test was cut off (shutdown, sleep) or the controller/adapter does not pass self-tests through; ❌ — surface error, get a replacement ready. Runs again in 7 days'\n    WHEN kind = 'kernel_io' THEN 'The link to the disk failed (link reset, Handshk, CRC): check the SATA cable and power, the port, the adapter; if 5/197/198 grow too, it is the disk itself'\n    WHEN kind = 'disk_missing' THEN 'The system does not see the disk: cable, power, adapter or a dead disk'\n    WHEN kind = 'attr_growth' THEN 'A SMART error counter is growing — see the Disks table; growing 5/197/198 means get a replacement ready'\n    WHEN kind IN ('attr_failing', 'health_failed') THEN 'The disk itself reports a failure — copy the data now and replace it'\n    WHEN kind = 'attr_failed_past' THEN 'An attribute once reached its threshold — keep an eye on it; if it happens again, replace'\n    WHEN kind = 'link_speed_drop' THEN 'SATA runs slower than it can: cable or port'\n    WHEN kind = 'overheat' THEN 'Above 55° — airflow, dust, space in the case'\n    WHEN kind IN ('ssd_wear', 'ssd_spare_used', 'nvme_spare_low') THEN 'The SSD is wearing out — plan a replacement, keep a backup'\n    WHEN kind = 'nvme_critical_warning' THEN 'The NVMe set a critical warning — backup and replace'\n    WHEN kind = 'smartd' THEN 'A smartd message — read the text; if it repeats, check the disk'\n    ELSE ''\n  END AS \"what to do\"\nFROM p ORDER BY ts DESC LIMIT 50"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      },
+      "filterable": true
+     },
+     "noValue": "no problems ✅"
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "time"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsLocal"
+       },
+       {
+        "id": "custom.width",
+        "value": 220
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "PC"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 130
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "severity"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "critical": {
+            "text": "🔴 critical",
+            "color": "#E02F44",
+            "index": 0
+           },
+           "warning": {
+            "text": "🟡 warning",
+            "color": "#FF9830",
+            "index": 1
+           },
+           "info": {
+            "text": "🔵 info",
+            "color": "#3274D9",
+            "index": 2
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "custom.width",
+        "value": 120
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "what"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 303
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "details"
+      },
+      "properties": [
+       {
+        "id": "custom.wrapText",
+        "value": true
+       },
+       {
+        "id": "custom.width",
+        "value": 953
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "what to do"
+      },
+      "properties": [
+       {
+        "id": "custom.wrapText",
+        "value": true
+       },
+       {
+        "id": "custom.width",
+        "value": 870
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
+    }
+   }
+  },
+  {
+   "id": 19,
    "type": "row",
    "title": "PCs: state, hardware, sessions",
    "collapsed": false,
@@ -1218,11 +1383,11 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 9
+    "y": 15
    }
   },
   {
-   "id": 19,
+   "id": 20,
    "type": "table",
    "title": "PCs",
    "description": "",
@@ -1234,7 +1399,7 @@
     "h": 6,
     "w": 24,
     "x": 0,
-    "y": 10
+    "y": 16
    },
    "targets": [
     {
@@ -1345,7 +1510,7 @@
    }
   },
   {
-   "id": 20,
+   "id": 21,
    "type": "timeseries",
    "title": "PC hours per day",
    "description": "A session lasts from boot to the last report of the agent (about 10 minutes precision); days in the time zone of the tz variable",
@@ -1357,7 +1522,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 16
+    "y": 22
    },
    "targets": [
     {
@@ -1414,7 +1579,7 @@
    }
   },
   {
-   "id": 21,
+   "id": 22,
    "type": "timeseries",
    "title": "Boots per day",
    "description": "",
@@ -1426,7 +1591,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 16
+    "y": 22
    },
    "targets": [
     {
@@ -1483,7 +1648,7 @@
    }
   },
   {
-   "id": 22,
+   "id": 23,
    "type": "table",
    "title": "Sessions (last 50 in the range)",
    "description": "",
@@ -1495,7 +1660,7 @@
     "h": 7,
     "w": 24,
     "x": 0,
-    "y": 24
+    "y": 30
    },
    "targets": [
     {
@@ -1606,7 +1771,7 @@
    }
   },
   {
-   "id": 23,
+   "id": 24,
    "type": "row",
    "title": "Disks: last SMART state",
    "collapsed": false,
@@ -1615,11 +1780,11 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 31
+    "y": 37
    }
   },
   {
-   "id": 24,
+   "id": 25,
    "type": "table",
    "title": "Disks",
    "description": "",
@@ -1631,7 +1796,7 @@
     "h": 10,
     "w": 24,
     "x": 0,
-    "y": 32
+    "y": 38
    },
    "targets": [
     {
@@ -2085,6 +2250,18 @@
         "value": "dateTimeFromNow"
        }
       ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "model"
+      },
+      "properties": [
+       {
+        "id": "custom.width",
+        "value": 272
+       }
+      ]
      }
     ]
    },
@@ -2097,7 +2274,7 @@
    }
   },
   {
-   "id": 25,
+   "id": 26,
    "type": "bargauge",
    "title": "Temperature now (PCs that are on)",
    "datasource": {
@@ -2108,7 +2285,7 @@
     "h": 7,
     "w": 24,
     "x": 0,
-    "y": 42
+    "y": 48
    },
    "targets": [
     {
@@ -2173,7 +2350,7 @@
    }
   },
   {
-   "id": 26,
+   "id": 27,
    "type": "row",
    "title": "History (points = agent reports; a gap = the PC was off)",
    "collapsed": false,
@@ -2182,11 +2359,11 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 49
+    "y": 55
    }
   },
   {
-   "id": 27,
+   "id": 28,
    "type": "timeseries",
    "title": "Disk temperature",
    "description": "Telegram warns at 55°, \"back to normal\" at 50°",
@@ -2198,7 +2375,7 @@
     "h": 9,
     "w": 24,
     "x": 0,
-    "y": 50
+    "y": 56
    },
    "targets": [
     {
@@ -2255,7 +2432,7 @@
    }
   },
   {
-   "id": 28,
+   "id": 29,
    "type": "timeseries",
    "title": "Bad sectors: 5 + 197 + 198 (only disks that have them)",
    "description": "Growth means: get a new disk ready. Telegram writes at every growth",
@@ -2267,7 +2444,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 59
+    "y": 65
    },
    "targets": [
     {
@@ -2326,7 +2503,7 @@
    }
   },
   {
-   "id": 29,
+   "id": 30,
    "type": "timeseries",
    "title": "CRC errors (199): cable or port",
    "description": "An old non-zero value that does not grow is fine; growth: change the SATA cable or port",
@@ -2338,7 +2515,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 59
+    "y": 65
    },
    "targets": [
     {
@@ -2397,7 +2574,7 @@
    }
   },
   {
-   "id": 30,
+   "id": 31,
    "type": "timeseries",
    "title": "Written to SSD / NVMe",
    "description": "",
@@ -2409,7 +2586,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 67
+    "y": 73
    },
    "targets": [
     {
@@ -2465,7 +2642,7 @@
    }
   },
   {
-   "id": 31,
+   "id": 32,
    "type": "timeseries",
    "title": "Entries in the disk error log",
    "description": "",
@@ -2477,7 +2654,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 67
+    "y": 73
    },
    "targets": [
     {
@@ -2536,7 +2713,7 @@
    }
   },
   {
-   "id": 32,
+   "id": 33,
    "type": "row",
    "title": "Self-tests (short, every 7 days after boot; NVMe excluded by default)",
    "collapsed": false,
@@ -2545,11 +2722,11 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 75
+    "y": 81
    }
   },
   {
-   "id": 33,
+   "id": 34,
    "type": "table",
    "title": "Started by the agent",
    "description": "",
@@ -2561,7 +2738,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 76
+    "y": 82
    },
    "targets": [
     {
@@ -2627,7 +2804,7 @@
    }
   },
   {
-   "id": 34,
+   "id": 35,
    "type": "table",
    "title": "Self-test log (from the disks themselves)",
    "description": "Entries the disk keeps itself (up to 21 last); with the first report of a PC all its history comes in",
@@ -2639,7 +2816,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 76
+    "y": 82
    },
    "targets": [
     {
@@ -2727,7 +2904,7 @@
    }
   },
   {
-   "id": 35,
+   "id": 36,
    "type": "row",
    "title": "Events (warning and critical also went to Telegram)",
    "collapsed": false,
@@ -2736,11 +2913,11 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 84
+    "y": 90
    }
   },
   {
-   "id": 36,
+   "id": 37,
    "type": "timeseries",
    "title": "Events per day",
    "description": "",
@@ -2752,7 +2929,7 @@
     "h": 8,
     "w": 8,
     "x": 0,
-    "y": 85
+    "y": 91
    },
    "targets": [
     {
@@ -2855,7 +3032,7 @@
    }
   },
   {
-   "id": 37,
+   "id": 38,
    "type": "table",
    "title": "Events",
    "description": "",
@@ -2867,7 +3044,7 @@
     "h": 8,
     "w": 16,
     "x": 8,
-    "y": 85
+    "y": 91
    },
    "targets": [
     {
@@ -2956,7 +3133,7 @@
    }
   },
   {
-   "id": 38,
+   "id": 39,
    "type": "row",
    "title": "Service: reports, refusals, Telegram",
    "collapsed": false,
@@ -2965,11 +3142,11 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 93
+    "y": 99
    }
   },
   {
-   "id": 39,
+   "id": 40,
    "type": "timeseries",
    "title": "Accepted reports",
    "description": "",
@@ -2981,7 +3158,7 @@
     "h": 7,
     "w": 8,
     "x": 0,
-    "y": 94
+    "y": 100
    },
    "targets": [
     {
@@ -3039,7 +3216,7 @@
    }
   },
   {
-   "id": 40,
+   "id": 41,
    "type": "timeseries",
    "title": "Requests by result",
    "description": "ok: accepted; duplicate: repeated from the queue of a PC; auth: wrong key; rate: more than 30/min; bad: format; db: database down",
@@ -3051,7 +3228,7 @@
     "h": 7,
     "w": 8,
     "x": 8,
-    "y": 94
+    "y": 100
    },
    "targets": [
     {
@@ -3230,7 +3407,7 @@
    }
   },
   {
-   "id": 41,
+   "id": 42,
    "type": "table",
    "title": "Telegram messages (last 30)",
    "description": "",
@@ -3242,7 +3419,7 @@
     "h": 7,
     "w": 8,
     "x": 16,
-    "y": 94
+    "y": 100
    },
    "targets": [
     {

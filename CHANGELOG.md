@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Dashboards: a table under the tiles explains "Problems in 7 days" and "Self-tests with remarks" — every warning or
+  critical event with its details (self-test result per disk, kernel I/O lines, smartd type) and a hint what to do.
+- Dashboards: narrower tiles for PCs online, reports, bad sectors and SMART FAILED; a wider model column in Disks.
+
 ## 1.1.0
 
 Telegram warnings for every sign of HDD, SSD and NVMe trouble, not only bad sectors.
