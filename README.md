@@ -203,6 +203,8 @@ PC: `sudo hdd-agent <command>`: `status`, `print` (the disks, nothing is sent), 
 - PC keys are stored as SHA-256 only. The Grafana role can't read them.
 - The agent runs as root (smartctl needs it), with `ProtectSystem`, `ProtectHome`, `PrivateTmp`, idle I/O priority. It never starts a self-test on a sleeping disk and never wakes it.
 
+More in [SECURITY.md](SECURITY.md), including how to report a vulnerability.
+
 <a id="en-remove"></a>
 ## 🧹 Update and remove
 
@@ -343,6 +345,8 @@ sudo hdd-agent status
 - Контейнер работает от `nobody`, только на чтение, без capabilities; порты 8088 и 9888 опубликованы только на `127.0.0.1`.
 - Ключи ПК хранятся только как SHA-256, роль Grafana их не читает.
 - Агент работает от root (так нужно smartctl), с `ProtectSystem`, `ProtectHome`, `PrivateTmp` и фоновым приоритетом ввода-вывода. Самотест на спящем диске не запускает и диск не будит.
+
+Подробнее — в [SECURITY.md](SECURITY.md) (на английском), там же — как сообщить об уязвимости.
 
 <a id="ru-remove"></a>
 ## 🧹 Обновить и удалить
