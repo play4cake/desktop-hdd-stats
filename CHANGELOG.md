@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.0
+
+Telegram warnings for every sign of HDD, SSD and NVMe trouble, not only bad sectors.
+
+- Cable, power, mechanics: command timeouts (188; Seagate's three packed counters are shown as `a/b/c`), spin-up retries (10),
+  the SATA link dropping its speed, errors 183 / 184 / 189 / 200 / 202, reallocation events (196).
+- SSD: uncorrectable errors (160), flash program / erase failures (171 / 172 / 181 / 182), unexpected power losses (174),
+  spare blocks going down (161 / 180), wear of SATA SSDs from "life left" attributes (231 / 233 / 202 / 169 / 177).
+- NVMe: unsafe shutdowns; critical warning bits are decoded ("reliability degraded, read-only").
+- Any attribute that reached its vendor threshold (FAILING_NOW, once; temperatures 190 / 194 stay with the overheat check)
+  or reached it in the past (In_the_past).
+- Attribute ids whose meaning differs between vendors are matched by the attribute name as well.
+- Stored only, no message: shock sensor (191), NVMe error log entries, SATA link back at full speed.
+- `send-test` with `TG_DRY_RUN=1` says that nothing was sent instead of printing `message_id=None`.
+- The agent is unchanged: the server uses the data it already sends.
+
 ## 1.0.0
 
 First public version.

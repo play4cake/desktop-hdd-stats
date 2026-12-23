@@ -286,7 +286,21 @@ def parse(dev: str, j: dict) -> DiskSnapshot:
                 setattr(s, fld, s.attrs[aid]["raw"] * unit)
     if s.percentage_used is None:
         s.percentage_used = _int(_get(j, "endurance_used", "current_percent"))
+    # SATA SSD without endurance_used: wear from a normalized "life left" attribute (100 = new).
+    # The id differs between vendors, so the name is checked too (202 on a Seagate HDD is something else).
+    if s.percentage_used is None and s.is_ssd:
+        for aid, names in _LIFE_ATTRS:
+            a = s.attrs.get(aid)
+            if a and str(a.get("name")) in names and a.get("value") is not None and 0 <= a["value"] <= 100:
+                s.percentage_used = 100 - a["value"]
+                break
     return s
+
+
+_LIFE_ATTRS = (
+    (231, ("SSD_Life_Left",)), (233, ("Media_Wearout_Indicator",)), (202, ("Percent_Lifetime_Remain",)),
+    (169, ("Remaining_Lifetime_Perc",)), (177, ("Wear_Leveling_Count",)),
+)
 
 
 _LBA_UNITS = {

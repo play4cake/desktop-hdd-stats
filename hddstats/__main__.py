@@ -101,7 +101,10 @@ def main(argv: list[str]) -> int:
         except TgError as e:
             print(f"not sent: {e}", file=sys.stderr)
             return 1
-        print(f"sent, message_id={mid}")
+        if svc.tg.dry_run:
+            print("dry run (TG_DRY_RUN=1): the message was written to the log, not sent to Telegram")
+        else:
+            print(f"sent, message_id={mid}")
         return 0
     print(__doc__, file=sys.stderr)
     return 2
