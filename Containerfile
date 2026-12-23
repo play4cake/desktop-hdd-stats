@@ -2,7 +2,7 @@
 #   docker build -f Containerfile -t desktop-hdd-stats .   (or: podman build -t desktop-hdd-stats .)
 # The unit tests (server and agent) run during the build: if they fail, there is no image.
 # The PostgreSQL integration test is skipped here (it needs HDD_TEST_PG, see the README).
-FROM docker.io/library/python:3.13-alpine
+FROM docker.io/library/python:3.15-alpine
 
 LABEL org.opencontainers.image.title="desktop-hdd-stats" \
       org.opencontainers.image.description="SMART monitoring of home PCs: agent reports -> PostgreSQL, Prometheus metrics, Telegram alerts" \
