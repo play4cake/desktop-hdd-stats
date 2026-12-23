@@ -48,12 +48,18 @@ The disks of your home PCs in one place: SMART every 10 minutes, a short self-te
 | Message | When |
 |---|---|
 | ▶️ ✅ ⚠️ | short self-test started, then its result for every disk. The result replaces the "started" message |
-| 🚨 🔴 | the disk loses sectors: pending (197), uncorrectable (198), NVMe media errors grow; SMART status FAILED; NVMe critical warning; NVMe spare below the threshold |
-| ⚠️ 🟡 | reallocated sectors (5), CRC errors of the cable (199), reported uncorrectable (187), the error log grows; SSD wear reaches 80/90/100 %; overheat ≥ 55 °C |
+| 🚨 🔴 | the disk loses sectors: pending (197), uncorrectable (198), NVMe media errors grow; SSD uncorrectable errors (160), end-to-end errors (184); any attribute reached its vendor threshold; SMART status FAILED; NVMe critical warning (bits decoded); NVMe spare below the threshold |
+| ⚠️ 🟡 | bad sectors: reallocated (5), reallocation events (196), reported uncorrectable (187), the ATA error log grows |
+| ⚠️ 🟡 | cable, power, mechanics: CRC errors (199), command timeouts (188, Seagate's three counters shown as `a/b/c`), spin-up retries (10), the SATA link drops its speed, errors 183 / 189 / 200 / 202, an attribute reached its threshold in the past |
+| ⚠️ 🟡 | SSD and NVMe: flash program / erase failures (171 / 172 / 181 / 182), unexpected power losses (174), NVMe unsafe shutdowns, spare blocks go down (161 / 180), wear reaches 80/90/100 %; overheat ≥ 55 °C |
 | 💽 | a new disk, a disk is missing (two reports in a row), a disk is back, a disk moved to another PC |
 | 🚨 smartd | an event from `smartd` on the PC, right away |
 | ⚠️ kernel | I/O errors of disks in the kernel log (at most once an hour) |
 | 🆕 | the first report of a new PC with its disks |
+
+Stored for the dashboard only, without a message: shock sensor events (191), new NVMe error log entries (usually harmless), the SATA link back at full speed.
+Not watched on purpose: 1 / 7 / 195 (they always grow on Seagate drives) and 192 (+1 on every normal shutdown on many drives).
+Attributes whose meaning differs between vendors (160, 172, 181–183, 200, 202) are checked by the attribute name as well.
 
 <p align="center"><img src="docs/example-en.png" alt="Example messages" width="70%"></p>
 
@@ -184,7 +190,7 @@ Server: `python -m hddstats <command>` in the container.
 | `host-rotate <name>` | new key instead of the old one |
 | `host-disable <name>`, `host-enable <name>` | stop and allow reports of a PC |
 | `host-list` | PCs, disks, last report |
-| `send-test` | a test message to Telegram |
+| `send-test` | a test message to Telegram (with `TG_DRY_RUN=1` only to the log, and it says so) |
 | `migrate` | make or update the tables (also done at every start) |
 
 PC: `sudo hdd-agent <command>`: `status`, `print` (the disks, nothing is sent), `selftest-now`, `flush` (send the queue), `version`.
@@ -235,12 +241,18 @@ PC: `sudo hdd-agent <command>`: `status`, `print` (the disks, nothing is sent), 
 | Сообщение | Когда |
 |---|---|
 | ▶️ ✅ ⚠️ | начался короткий самотест, потом итог по каждому диску. Итог заменяет сообщение «идёт» |
-| 🚨 🔴 | диск теряет сектора: растут ожидающие (197), неисправимые (198), ошибки носителя NVMe; SMART FAILED; NVMe critical warning; резерв NVMe ниже порога |
-| ⚠️ 🟡 | растут переназначенные сектора (5), CRC-ошибки кабеля (199), неисправимые ошибки (187), журнал ошибок; износ SSD 80/90/100 %; перегрев ≥ 55 °C |
+| 🚨 🔴 | диск теряет сектора: растут ожидающие (197), неисправимые (198), ошибки носителя NVMe; неисправимые ошибки SSD (160), ошибки сквозной проверки (184); любой атрибут дошёл до порога производителя; SMART FAILED; NVMe critical warning (с расшифровкой битов); резерв NVMe ниже порога |
+| ⚠️ 🟡 | плохие сектора: растут переназначенные (5), события переназначения (196), неисправимые ошибки (187), журнал ошибок ATA |
+| ⚠️ 🟡 | кабель, питание, механика: CRC-ошибки (199), таймауты команд (188, у Seagate три счётчика `a/b/c`), повторные раскрутки (10), SATA-канал сбросил скорость, ошибки 183 / 189 / 200 / 202, атрибут уже доходил до порога |
+| ⚠️ 🟡 | SSD и NVMe: сбои записи и стирания флеша (171 / 172 / 181 / 182), внезапные потери питания (174), небезопасные выключения NVMe, убывают резервные блоки (161 / 180), износ 80/90/100 %; перегрев ≥ 55 °C |
 | 💽 | новый диск, диск пропал (два отчёта подряд), вернулся, переехал в другой ПК |
 | 🚨 smartd | событие `smartd` на ПК, сразу |
 | ⚠️ ядро | ошибки ввода-вывода дисков в журнале ядра (не чаще раза в час) |
 | 🆕 | первый отчёт нового ПК со списком дисков |
+
+Только в базу и на дашборд, без сообщения: срабатывания датчика удара (191), новые записи журнала ошибок NVMe (обычно безвредны), SATA-канал снова на полной скорости.
+Намеренно не отслеживаются: 1 / 7 / 195 (у дисков Seagate растут всегда) и 192 (у многих дисков +1 на каждое обычное выключение).
+Атрибуты, у которых номер значит разное у разных производителей (160, 172, 181–183, 200, 202), сверяются и по имени.
 
 <p align="center"><img src="docs/example-ru.png" alt="Пример сообщений" width="70%"></p>
 
