@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
+
+The dashboards explain what the problem counters mean.
+Only the dashboards changed: import them again; the server, the agent and the database are unchanged.
 
 - Dashboards: a table under the tiles explains "Problems in 7 days" and "Self-tests with remarks" — every warning or
   critical event with its details (self-test result per disk, kernel I/O lines, smartd type) and a hint what to do.
 - Dashboards: narrower tiles for PCs online, reports, bad sectors and SMART FAILED; a wider model column in Disks.
+- Repository: `SECURITY.md` (how to report a vulnerability) and Dependabot updates for GitHub Actions.
 
 ## 1.1.0
 
