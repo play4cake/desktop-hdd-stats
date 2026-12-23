@@ -87,7 +87,8 @@ TX = {
         "pr_desc": "Explains the tiles above; the full log is in Events below", "pr_none": "no problems ✅",
         "pr_what": "what", "pr_details": "details", "pr_todo": "what to do",
         "pr_selftest": ": self-test — {ok}/{total} passed", "pr_missing": "no result in the disk log",
-        "pr_running": "did not finish in time", "pr_passed": "passed", "pr_devices": "devices: ", "pr_type": "type: ",
+        "pr_running": "did not finish in time", "pr_passed": "passed",
+        "pr_passed_smart": "passed, but SMART shows problems", "pr_devices": "devices: ", "pr_type": "type: ",
         "hint_selftest": "❓ — the disk logged no result: the test was cut off (shutdown, sleep) or the controller/adapter does not pass self-tests through; ❌ — surface error, get a replacement ready. Runs again in 7 days",
         "hint_kernel_io": "The link to the disk failed (link reset, Handshk, CRC): check the SATA cable and power, the port, the adapter; if 5/197/198 grow too, it is the disk itself",
         "hint_disk_missing": "The system does not see the disk: cable, power, adapter or a dead disk",
@@ -157,7 +158,8 @@ TX = {
         "pr_desc": "Расшифровка плиток выше; полный журнал - в разделе «События» внизу", "pr_none": "проблем нет ✅",
         "pr_what": "что", "pr_details": "подробности", "pr_todo": "что делать",
         "pr_selftest": ": самотест — {ok}/{total} без ошибок", "pr_missing": "итога нет в журнале диска",
-        "pr_running": "не успел завершиться", "pr_passed": "без ошибок", "pr_devices": "устройства: ", "pr_type": "тип: ",
+        "pr_running": "не успел завершиться", "pr_passed": "без ошибок",
+        "pr_passed_smart": "без ошибок, но в SMART есть проблемы", "pr_devices": "устройства: ", "pr_type": "тип: ",
         "hint_selftest": "❓ — диск не записал итог: тест прервали (выключение, сон) или контроллер/переходник не пропускает самотест; ❌ — ошибка поверхности, готовить замену. Повтор через 7 дней",
         "hint_kernel_io": "Сбой связи с диском (сброс линка, Handshk, CRC): проверить кабель SATA и питание, порт, переходник; если вместе растут 5/197/198 — виноват сам диск",
         "hint_disk_missing": "Диск не виден системе: кабель, питание, переходник или отказ диска",
@@ -371,7 +373,8 @@ SELECT ts AS "{q(T['time'])}", host AS "{q(T['pc'])}", severity AS "{q(T['severi
       SELECT string_agg((x->>'dev') || ' ' || (x->>'icon') || ' ' || CASE
                WHEN x->>'state' = 'missing' THEN '{lit(T['pr_missing'])}'
                WHEN x->>'state' = 'running' THEN '{lit(T['pr_running'])}'
-               WHEN x->>'passed' = 'true' THEN '{lit(T['pr_passed'])}'
+               WHEN x->>'passed' = 'true' AND x->>'icon' = '✅' THEN '{lit(T['pr_passed'])}'
+               WHEN x->>'passed' = 'true' THEN '{lit(T['pr_passed_smart'])}'
                ELSE coalesce(nullif(x->>'status', ''), '{lit(T['aborted'])}') END, ' · ')
       FROM jsonb_array_elements(coalesce(details->'results', '[]'::jsonb)) x)
     WHEN kind = 'kernel_io' THEN
