@@ -29,6 +29,28 @@ BAD = "(coalesce(d.realloc, 0) + coalesce(d.pending, 0) + coalesce(d.offline_unc
 DISKNAME = "h.name || ' ' || d.device || ' ' || coalesce(d.model, '')"
 SAMPLES = "disk_samples s JOIN disks d ON d.id = s.disk_id JOIN hosts h ON h.id = s.host_id"
 
+# Old error counters (a CRC count from a bad cable years ago) come with every report and cannot be removed. The Disks
+# table highlights a counter only if it grew in GROWN_DAYS: "N ▲"; an old value that does not grow is grey text.
+GROWN_DAYS = 7
+
+
+def grown(cur: str, base: str) -> str:
+    """SQL: the current value cur as text, with " ▲" if it is above base (the value GROWN_DAYS days ago)."""
+    return (f"CASE WHEN {cur} IS NULL THEN NULL WHEN {cur} > coalesce(({base}), {cur}) THEN {cur}::text || ' ▲' "
+            f"ELSE {cur}::text END")
+
+
+def grown_sample(c: str) -> str:
+    return grown(f"d.{c}", f"SELECT min(s.{c}) FROM disk_samples s WHERE s.disk_id = d.id "
+                           f"AND s.ts > now() - interval '{GROWN_DAYS} days'")
+
+
+def grown_attr(c: str, aid: int) -> str:
+    # not in disk_samples: attr_history (the last value before the window, otherwise the first one)
+    h = f"FROM attr_history a WHERE a.disk_id = d.id AND a.attr_id = {aid}"
+    return grown(f"d.{c}", f"coalesce((SELECT a.raw {h} AND a.ts <= now() - interval '{GROWN_DAYS} days' "
+                           f"ORDER BY a.ts DESC LIMIT 1), (SELECT a.raw {h} ORDER BY a.ts LIMIT 1))")
+
 # --- texts -------------------------------------------------------------------------------------------------------
 TX = {
     "en": {
@@ -40,6 +62,7 @@ TX = {
         "tg_pending": "Telegram: queued", "tg_failed": "Telegram: not sent",
         "tg_failed_desc": "Gave up after 20 tries or Telegram refused for good", "uptime": "Running", "version": "Version",
         "disks": "Disks", "bad_disks": "With bad sectors",
+        "disks_desc": "Error counters (5, 197, 198, 187, 199, error log) are highlighted and marked ▲ only if they grew in the last 7 days; an old value that does not grow is grey",
         "bad_desc": "Reallocated (5), pending (197), uncorrectable (198) sectors or NVMe media errors above zero",
         "failed": "SMART FAILED", "missing": "Missing disks", "hottest": "Hottest now", "pcs_off": "PCs are off",
         "problems7": "Problems in 7 days", "problems7_desc": "Events warning/critical (they also went to Telegram)",
@@ -110,6 +133,7 @@ TX = {
         "tg_pending": "Telegram: в очереди", "tg_failed": "Telegram: не отправлено",
         "tg_failed_desc": "Сдались после 20 попыток или Telegram отказал навсегда", "uptime": "Работает", "version": "Версия",
         "disks": "Дисков", "bad_disks": "С плохими секторами",
+        "disks_desc": "Счётчики ошибок (5, 197, 198, 187, 199, журнал ошибок) выделяются и помечаются ▲, только если выросли за 7 дней; старое значение без роста — серым",
         "bad_desc": "Переназначенные (5), ожидающие (197), неисправимые (198) сектора или ошибки носителя NVMe больше нуля",
         "failed": "SMART FAILED", "missing": "Пропавших дисков", "hottest": "Самый горячий сейчас", "pcs_off": "ПК выключены",
         "problems7": "Проблем за 7 дней", "problems7_desc": "События warning/critical (они же ушли в Telegram)",
@@ -280,6 +304,16 @@ class Builder:
                 {"id": "thresholds", "value": {"mode": "absolute", "steps": self.steps(*pairs)}}]
 
     @staticmethod
+    def grown_cell(zero, up, background=False):
+        """Cell colour for grown(): "0" - zero, "N ▲" (grew) - up, an old number without growth - grey."""
+        m = [{"type": "value", "options": {"0": {"color": zero, "index": 0}}},
+             {"type": "regex", "options": {"pattern": "/▲$/", "result": {"color": up, "index": 1}}},
+             {"type": "regex", "options": {"pattern": "/^[0-9]+$/", "result": {"color": GREY, "index": 2}}}]
+        cell = {"type": "color-background", "mode": "basic"} if background else {"type": "color-text"}
+        return [{"id": "mappings", "value": m}, {"id": "custom.cellOptions", "value": cell},
+                {"id": "custom.align", "value": "right"}]
+
+    @staticmethod
     def vmap(mapping: dict):
         return [{"id": "mappings", "value": [{"type": "value", "options": {
             k: {"text": t, "color": c, "index": i} for i, (k, (t, c)) in enumerate(mapping.items())}}]},
@@ -390,7 +424,7 @@ SELECT ts AS "{q(T['time'])}", host AS "{q(T['pc'])}", severity AS "{q(T['severi
     ELSE ''
   END AS "{q(T['pr_todo'])}"
 FROM p ORDER BY ts DESC LIMIT 50""", 0, y, 24, 6, overrides=[
-            col(T["time"], unit("dateTimeAsLocal"), self.width(220)), col(T["pc"], self.width(130)),
+            col(T["time"], unit("dateTimeAsIso"), self.width(220)), col(T["pc"], self.width(130)),
             col(T["severity"], *self.vmap(sev), self.width(120)), col(T["pr_what"], self.width(303)),
             col(T["pr_details"], self.WRAP, self.width(953)), col(T["pr_todo"], self.WRAP, self.width(870)),
         ], desc=T["pr_desc"], no_value=T["pr_none"]))
@@ -412,7 +446,7 @@ FROM p ORDER BY ts DESC LIMIT 50""", 0, y, 24, 6, overrides=[
 FROM hosts h LEFT JOIN LATERAL (SELECT booted_at FROM boots WHERE host_id = h.id ORDER BY booted_at DESC LIMIT 1) b ON true
 WHERE {HOSTF} ORDER BY 1""", 0, y, 24, 6, overrides=[
             col(T["online"], *self.vmap({"1": (T["online"], GREEN), "0": (T["off"], GREY)})),
-            col(T["last_report"], unit("dateTimeFromNow")), col(T["booted"], unit("dateTimeAsLocal")),
+            col(T["last_report"], unit("dateTimeFromNow")), col(T["booted"], unit("dateTimeAsIso")),
             col(T["running"], unit("s"), dec(0)),
         ]))
         y += 6
@@ -440,7 +474,7 @@ JOIN hosts h ON h.id = b.host_id WHERE {HOSTF} GROUP BY 1, 2 ORDER BY 1""", fmt=
   b.reports AS "{q(T['reports'])}", b.info->>'kernel' AS "{q(T['kernel'])}", b.info->>'os' AS "{q(T['os'])}"
 FROM boots b JOIN hosts h ON h.id = b.host_id
 WHERE {HOSTF} AND b.last_report_at > $__timeFrom()::timestamptz ORDER BY b.booted_at DESC LIMIT 50""", 0, y, 24, 7, overrides=[
-            col(T["booted"], unit("dateTimeAsLocal")), col(T["last_report"], unit("dateTimeAsLocal")),
+            col(T["booted"], unit("dateTimeAsIso")), col(T["last_report"], unit("dateTimeAsIso")),
             col(T["duration"], unit("s"), dec(0)),
             col(T["session"], *self.vmap({T["ongoing"]: (T["ongoing"], GREEN), T["ended"]: (T["ended"], GREY)})),
         ]))
@@ -455,8 +489,9 @@ WHERE {HOSTF} AND b.last_report_at > $__timeFrom()::timestamptz ORDER BY b.boote
        WHEN d.standby THEN 'asleep' ELSE 'working' END AS "{q(T['state'])}",
   CASE WHEN d.smart_passed THEN 'PASSED' WHEN d.smart_passed = false THEN 'FAILED' END AS "SMART",
   d.temperature AS "{q(T['t'])}", d.power_on_hours AS "{q(T['poh'])}", d.power_cycles AS "{q(T['cycles'])}",
-  d.realloc AS "{q(T['realloc'])}", d.pending AS "{q(T['pending'])}", d.offline_unc AS "{q(T['offunc'])}",
-  d.reported_unc AS "187", d.crc AS "{q(T['crc'])}", d.ata_errors AS "{q(T['errlog'])}",
+  {grown_sample('realloc')} AS "{q(T['realloc'])}", {grown_sample('pending')} AS "{q(T['pending'])}",
+  {grown_sample('offline_unc')} AS "{q(T['offunc'])}", {grown_attr('reported_unc', 187)} AS "187",
+  {grown_sample('crc')} AS "{q(T['crc'])}", {grown_sample('ata_errors')} AS "{q(T['errlog'])}",
   d.load_cycles AS "{q(T['loads'])}", d.spin_retry AS "{q(T['spin'])}", d.percentage_used AS "{q(T['wear'])}",
   d.nvme_media_errors AS "{q(T['nvme_err'])}", d.data_written_bytes AS "{q(T['written'])}",
   d.interface_speed AS "{q(T['iface'])}",
@@ -469,16 +504,16 @@ FROM disks d JOIN hosts h ON h.id = d.host_id WHERE {HOSTF} ORDER BY 1, 2""", 0,
             col(T["size"], unit("decbytes"), dec(0)), col(T["written"], unit("decbytes"), dec(1)),
             col(T["poh"], unit("h"), dec(0)),
             col(T["t"], *self.bg((GREEN, None), (YELLOW, 45), (ORANGE, 50), (RED, 55))),
-            col(T["realloc"], *self.bg((GREEN, None), (RED, 1))), col(T["pending"], *self.bg((GREEN, None), (RED, 1))),
-            col(T["offunc"], *self.bg((GREEN, None), (RED, 1))), col("187", *self.ctext((TEXT, None), (ORANGE, 1))),
-            col(T["crc"], *self.ctext((TEXT, None), (ORANGE, 1))), col(T["errlog"], *self.ctext((TEXT, None), (ORANGE, 1))),
+            col(T["realloc"], *self.grown_cell(GREEN, RED, True)), col(T["pending"], *self.grown_cell(GREEN, RED, True)),
+            col(T["offunc"], *self.grown_cell(GREEN, RED, True)), col("187", *self.grown_cell(TEXT, ORANGE)),
+            col(T["crc"], *self.grown_cell(TEXT, ORANGE)), col(T["errlog"], *self.grown_cell(TEXT, ORANGE)),
             col(T["nvme_err"], *self.bg((GREEN, None), (RED, 1))),
             col(T["wear"], unit("percent"), *self.ctext((GREEN, None), (ORANGE, 80), (RED, 90))),
             col("SMART", *self.vmap({"PASSED": ("PASSED", GREEN), "FAILED": ("FAILED", RED)})),
             col(T["state"], *self.vmap({"working": (T["working"], GREEN), "asleep": ("💤 " + T["asleep"], BLUE),
                                         "gone": ("❓ " + T["gone"], RED), "nodata": (T["pc_off"], GREY)})),
             col(T["data_at"], unit("dateTimeFromNow")), col(T["model"], self.width(272)),
-        ]))
+        ], desc=T["disks_desc"]))
         y += 10
         P.append({"id": self.id(), "type": "bargauge", "title": T["temp_now"], "datasource": PG,
                   "gridPos": {"h": 7, "w": 24, "x": 0, "y": y},
@@ -542,7 +577,7 @@ FROM disks d JOIN hosts h ON h.id = d.host_id WHERE {HOSTF} ORDER BY 1, 2""", 0,
      FROM jsonb_array_elements(coalesce(r.results, '[]'::jsonb)) x) AS "{q(T['disk'])}"
 FROM selftest_runs r JOIN hosts h ON h.id = r.host_id
 WHERE {HOSTF} AND $__timeFilter(r.started_at) ORDER BY r.started_at DESC LIMIT 100""", 0, y, 12, 8, overrides=[
-            col(T["started"], unit("dateTimeAsLocal")), col(T["to_result"], unit("s"), dec(0)),
+            col(T["started"], unit("dateTimeAsIso")), col(T["to_result"], unit("s"), dec(0)),
         ], no_value=T["no_tests"]))
         P.append(self.table(T["disk_log"], f"""SELECT t.first_seen_at AS "{q(T['seen'])}", h.name AS "{q(T['pc'])}",
   d.device AS "{q(T['disk'])}", d.model AS "{q(T['model'])}", t.test_type AS "{q(T['test'])}",
@@ -551,7 +586,7 @@ WHERE {HOSTF} AND $__timeFilter(r.started_at) ORDER BY r.started_at DESC LIMIT 1
   NULLIF(t.lifetime_hours, -1) AS "{q(T['life_h'])}", t.lba_first_error AS "{q(T['lba'])}"
 FROM selftests t JOIN disks d ON d.id = t.disk_id LEFT JOIN hosts h ON h.id = d.host_id
 WHERE (h.name IN ($host) OR h.name IS NULL) ORDER BY t.first_seen_at DESC, t.lifetime_hours DESC LIMIT 200""", 12, y, 12, 8,
-            overrides=[col(T["seen"], unit("dateTimeAsLocal")),
+            overrides=[col(T["seen"], unit("dateTimeAsIso")),
                        col(T["outcome"], *self.vmap({"ok": (T["ok"], GREEN), "error": (T["error"], RED),
                                                      "aborted": (T["aborted"], ORANGE)}))],
             desc=T["disk_log_desc"]))
@@ -569,7 +604,7 @@ WHERE (h.name IN ($host) OR h.name IS NULL) ORDER BY t.first_seen_at DESC, t.lif
   e.severity AS "{q(T['severity'])}", e.kind AS "{q(T['kind'])}", e.message AS "{q(T['what'])}"
 FROM events e LEFT JOIN hosts h ON h.id = e.host_id LEFT JOIN disks d ON d.id = e.disk_id
 WHERE $__timeFilter(e.ts) AND (h.name IN ($host) OR h.name IS NULL) ORDER BY e.ts DESC LIMIT 300""", 8, y, 16, 8, overrides=[
-            col(T["time"], unit("dateTimeAsLocal")), col(T["severity"], *self.vmap(sev)),
+            col(T["time"], unit("dateTimeAsIso")), col(T["severity"], *self.vmap(sev)),
         ], no_value=T["no_events"]))
         y += 8
 
@@ -589,7 +624,7 @@ WHERE $__timeFilter(e.ts) AND (h.name IN ($host) OR h.name IS NULL) ORDER BY e.t
   n.kind AS "{q(T['kind'])}", n.state AS "{q(T['state'])}", n.attempts AS "{q(T['tries'])}",
   n.sent_at AS "{q(T['sent_at'])}", n.last_error AS "{q(T['error'])}"
 FROM notifications n LEFT JOIN hosts h ON h.id = n.host_id ORDER BY n.id DESC LIMIT 30""", 16, y, 8, 7, overrides=[
-                col(T["created"], unit("dateTimeAsLocal")), col(T["sent_at"], unit("dateTimeAsLocal")),
+                col(T["created"], unit("dateTimeAsIso")), col(T["sent_at"], unit("dateTimeAsIso")),
                 col(T["state"], *self.vmap({"sent": (T["sent"], GREEN), "deleted": (T["replaced"], GREY),
                                             "pending": (T["queued"], ORANGE), "failed": (T["not_sent"], RED)}))]),
         ]

@@ -1256,7 +1256,7 @@
       "properties": [
        {
         "id": "unit",
-        "value": "dateTimeAsLocal"
+        "value": "dateTimeAsIso"
        },
        {
         "id": "custom.width",
@@ -1479,7 +1479,7 @@
       "properties": [
        {
         "id": "unit",
-        "value": "dateTimeAsLocal"
+        "value": "dateTimeAsIso"
        }
       ]
      },
@@ -1694,7 +1694,7 @@
       "properties": [
        {
         "id": "unit",
-        "value": "dateTimeAsLocal"
+        "value": "dateTimeAsIso"
        }
       ]
      },
@@ -1706,7 +1706,7 @@
       "properties": [
        {
         "id": "unit",
-        "value": "dateTimeAsLocal"
+        "value": "dateTimeAsIso"
        }
       ]
      },
@@ -1787,7 +1787,7 @@
    "id": 25,
    "type": "table",
    "title": "Дисков",
-   "description": "",
+   "description": "Счётчики ошибок (5, 197, 198, 187, 199, журнал ошибок) выделяются и помечаются ▲, только если выросли за 7 дней; старое значение без роста — серым",
    "datasource": {
     "type": "grafana-postgresql-datasource",
     "uid": "${ds_pg}"
@@ -1808,7 +1808,7 @@
      "rawQuery": true,
      "editorMode": "code",
      "format": "table",
-     "rawSql": "SELECT h.name AS \"ПК\", d.device AS \"диск\",\n  d.model AS \"модель\", d.serial AS \"серийный №\", d.size_bytes AS \"объём\",\n  CASE WHEN d.protocol = 'NVMe' THEN 'NVMe' WHEN d.rotation_rate = 0 THEN 'SSD' ELSE 'HDD' END AS \"тип\",\n  CASE WHEN d.missing_count >= 2 THEN 'gone' WHEN d.last_data_at IS NULL OR d.last_data_at < now() - interval '25 minutes' THEN 'nodata'\n       WHEN d.standby THEN 'asleep' ELSE 'working' END AS \"состояние\",\n  CASE WHEN d.smart_passed THEN 'PASSED' WHEN d.smart_passed = false THEN 'FAILED' END AS \"SMART\",\n  d.temperature AS \"t°\", d.power_on_hours AS \"наработка\", d.power_cycles AS \"включений\",\n  d.realloc AS \"5 переназн.\", d.pending AS \"197 ожид.\", d.offline_unc AS \"198 неиспр.\",\n  d.reported_unc AS \"187\", d.crc AS \"199 CRC\", d.ata_errors AS \"журнал ошибок\",\n  d.load_cycles AS \"193 парковки\", d.spin_retry AS \"10 раскрутка\", d.percentage_used AS \"износ SSD\",\n  d.nvme_media_errors AS \"ошибки NVMe\", d.data_written_bytes AS \"записано\",\n  d.interface_speed AS \"интерфейс\",\n  CASE WHEN d.last_selftest_passed THEN '✅ ' WHEN d.last_selftest_passed = false THEN '❌ ' ELSE '' END\n    || coalesce(d.last_selftest_status, '—') AS \"последний самотест\",\n  CASE WHEN d.last_selftest_hours IS NOT NULL AND d.power_on_hours IS NOT NULL\n       THEN ((d.power_on_hours - d.last_selftest_hours) % 65536 + 65536) % 65536 END AS \"самотест, ч назад\",\n  d.last_data_at AS \"данные от\", d.firmware AS \"прошивка\"\nFROM disks d JOIN hosts h ON h.id = d.host_id WHERE h.name IN ($host) ORDER BY 1, 2"
+     "rawSql": "SELECT h.name AS \"ПК\", d.device AS \"диск\",\n  d.model AS \"модель\", d.serial AS \"серийный №\", d.size_bytes AS \"объём\",\n  CASE WHEN d.protocol = 'NVMe' THEN 'NVMe' WHEN d.rotation_rate = 0 THEN 'SSD' ELSE 'HDD' END AS \"тип\",\n  CASE WHEN d.missing_count >= 2 THEN 'gone' WHEN d.last_data_at IS NULL OR d.last_data_at < now() - interval '25 minutes' THEN 'nodata'\n       WHEN d.standby THEN 'asleep' ELSE 'working' END AS \"состояние\",\n  CASE WHEN d.smart_passed THEN 'PASSED' WHEN d.smart_passed = false THEN 'FAILED' END AS \"SMART\",\n  d.temperature AS \"t°\", d.power_on_hours AS \"наработка\", d.power_cycles AS \"включений\",\n  CASE WHEN d.realloc IS NULL THEN NULL WHEN d.realloc > coalesce((SELECT min(s.realloc) FROM disk_samples s WHERE s.disk_id = d.id AND s.ts > now() - interval '7 days'), d.realloc) THEN d.realloc::text || ' ▲' ELSE d.realloc::text END AS \"5 переназн.\", CASE WHEN d.pending IS NULL THEN NULL WHEN d.pending > coalesce((SELECT min(s.pending) FROM disk_samples s WHERE s.disk_id = d.id AND s.ts > now() - interval '7 days'), d.pending) THEN d.pending::text || ' ▲' ELSE d.pending::text END AS \"197 ожид.\",\n  CASE WHEN d.offline_unc IS NULL THEN NULL WHEN d.offline_unc > coalesce((SELECT min(s.offline_unc) FROM disk_samples s WHERE s.disk_id = d.id AND s.ts > now() - interval '7 days'), d.offline_unc) THEN d.offline_unc::text || ' ▲' ELSE d.offline_unc::text END AS \"198 неиспр.\", CASE WHEN d.reported_unc IS NULL THEN NULL WHEN d.reported_unc > coalesce((coalesce((SELECT a.raw FROM attr_history a WHERE a.disk_id = d.id AND a.attr_id = 187 AND a.ts <= now() - interval '7 days' ORDER BY a.ts DESC LIMIT 1), (SELECT a.raw FROM attr_history a WHERE a.disk_id = d.id AND a.attr_id = 187 ORDER BY a.ts LIMIT 1))), d.reported_unc) THEN d.reported_unc::text || ' ▲' ELSE d.reported_unc::text END AS \"187\",\n  CASE WHEN d.crc IS NULL THEN NULL WHEN d.crc > coalesce((SELECT min(s.crc) FROM disk_samples s WHERE s.disk_id = d.id AND s.ts > now() - interval '7 days'), d.crc) THEN d.crc::text || ' ▲' ELSE d.crc::text END AS \"199 CRC\", CASE WHEN d.ata_errors IS NULL THEN NULL WHEN d.ata_errors > coalesce((SELECT min(s.ata_errors) FROM disk_samples s WHERE s.disk_id = d.id AND s.ts > now() - interval '7 days'), d.ata_errors) THEN d.ata_errors::text || ' ▲' ELSE d.ata_errors::text END AS \"журнал ошибок\",\n  d.load_cycles AS \"193 парковки\", d.spin_retry AS \"10 раскрутка\", d.percentage_used AS \"износ SSD\",\n  d.nvme_media_errors AS \"ошибки NVMe\", d.data_written_bytes AS \"записано\",\n  d.interface_speed AS \"интерфейс\",\n  CASE WHEN d.last_selftest_passed THEN '✅ ' WHEN d.last_selftest_passed = false THEN '❌ ' ELSE '' END\n    || coalesce(d.last_selftest_status, '—') AS \"последний самотест\",\n  CASE WHEN d.last_selftest_hours IS NOT NULL AND d.power_on_hours IS NOT NULL\n       THEN ((d.power_on_hours - d.last_selftest_hours) % 65536 + 65536) % 65536 END AS \"самотест, ч назад\",\n  d.last_data_at AS \"данные от\", d.firmware AS \"прошивка\"\nFROM disks d JOIN hosts h ON h.id = d.host_id WHERE h.name IN ($host) ORDER BY 1, 2"
     }
    ],
    "fieldConfig": {
@@ -1916,6 +1916,40 @@
       },
       "properties": [
        {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "0": {
+            "color": "#56A64B",
+            "index": 0
+           }
+          }
+         },
+         {
+          "type": "regex",
+          "options": {
+           "pattern": "/▲$/",
+           "result": {
+            "color": "#E02F44",
+            "index": 1
+           }
+          }
+         },
+         {
+          "type": "regex",
+          "options": {
+           "pattern": "/^[0-9]+$/",
+           "result": {
+            "color": "#8e8e8e",
+            "index": 2
+           }
+          }
+         }
+        ]
+       },
+       {
         "id": "custom.cellOptions",
         "value": {
          "type": "color-background",
@@ -1923,20 +1957,8 @@
         }
        },
        {
-        "id": "thresholds",
-        "value": {
-         "mode": "absolute",
-         "steps": [
-          {
-           "color": "#56A64B",
-           "value": null
-          },
-          {
-           "color": "#E02F44",
-           "value": 1
-          }
-         ]
-        }
+        "id": "custom.align",
+        "value": "right"
        }
       ]
      },
@@ -1947,6 +1969,40 @@
       },
       "properties": [
        {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "0": {
+            "color": "#56A64B",
+            "index": 0
+           }
+          }
+         },
+         {
+          "type": "regex",
+          "options": {
+           "pattern": "/▲$/",
+           "result": {
+            "color": "#E02F44",
+            "index": 1
+           }
+          }
+         },
+         {
+          "type": "regex",
+          "options": {
+           "pattern": "/^[0-9]+$/",
+           "result": {
+            "color": "#8e8e8e",
+            "index": 2
+           }
+          }
+         }
+        ]
+       },
+       {
         "id": "custom.cellOptions",
         "value": {
          "type": "color-background",
@@ -1954,20 +2010,8 @@
         }
        },
        {
-        "id": "thresholds",
-        "value": {
-         "mode": "absolute",
-         "steps": [
-          {
-           "color": "#56A64B",
-           "value": null
-          },
-          {
-           "color": "#E02F44",
-           "value": 1
-          }
-         ]
-        }
+        "id": "custom.align",
+        "value": "right"
        }
       ]
      },
@@ -1978,6 +2022,40 @@
       },
       "properties": [
        {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "0": {
+            "color": "#56A64B",
+            "index": 0
+           }
+          }
+         },
+         {
+          "type": "regex",
+          "options": {
+           "pattern": "/▲$/",
+           "result": {
+            "color": "#E02F44",
+            "index": 1
+           }
+          }
+         },
+         {
+          "type": "regex",
+          "options": {
+           "pattern": "/^[0-9]+$/",
+           "result": {
+            "color": "#8e8e8e",
+            "index": 2
+           }
+          }
+         }
+        ]
+       },
+       {
         "id": "custom.cellOptions",
         "value": {
          "type": "color-background",
@@ -1985,20 +2063,8 @@
         }
        },
        {
-        "id": "thresholds",
-        "value": {
-         "mode": "absolute",
-         "steps": [
-          {
-           "color": "#56A64B",
-           "value": null
-          },
-          {
-           "color": "#E02F44",
-           "value": 1
-          }
-         ]
-        }
+        "id": "custom.align",
+        "value": "right"
        }
       ]
      },
@@ -2009,26 +2075,48 @@
       },
       "properties": [
        {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "0": {
+            "color": "text",
+            "index": 0
+           }
+          }
+         },
+         {
+          "type": "regex",
+          "options": {
+           "pattern": "/▲$/",
+           "result": {
+            "color": "#FF9830",
+            "index": 1
+           }
+          }
+         },
+         {
+          "type": "regex",
+          "options": {
+           "pattern": "/^[0-9]+$/",
+           "result": {
+            "color": "#8e8e8e",
+            "index": 2
+           }
+          }
+         }
+        ]
+       },
+       {
         "id": "custom.cellOptions",
         "value": {
          "type": "color-text"
         }
        },
        {
-        "id": "thresholds",
-        "value": {
-         "mode": "absolute",
-         "steps": [
-          {
-           "color": "text",
-           "value": null
-          },
-          {
-           "color": "#FF9830",
-           "value": 1
-          }
-         ]
-        }
+        "id": "custom.align",
+        "value": "right"
        }
       ]
      },
@@ -2039,26 +2127,48 @@
       },
       "properties": [
        {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "0": {
+            "color": "text",
+            "index": 0
+           }
+          }
+         },
+         {
+          "type": "regex",
+          "options": {
+           "pattern": "/▲$/",
+           "result": {
+            "color": "#FF9830",
+            "index": 1
+           }
+          }
+         },
+         {
+          "type": "regex",
+          "options": {
+           "pattern": "/^[0-9]+$/",
+           "result": {
+            "color": "#8e8e8e",
+            "index": 2
+           }
+          }
+         }
+        ]
+       },
+       {
         "id": "custom.cellOptions",
         "value": {
          "type": "color-text"
         }
        },
        {
-        "id": "thresholds",
-        "value": {
-         "mode": "absolute",
-         "steps": [
-          {
-           "color": "text",
-           "value": null
-          },
-          {
-           "color": "#FF9830",
-           "value": 1
-          }
-         ]
-        }
+        "id": "custom.align",
+        "value": "right"
        }
       ]
      },
@@ -2069,26 +2179,48 @@
       },
       "properties": [
        {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "0": {
+            "color": "text",
+            "index": 0
+           }
+          }
+         },
+         {
+          "type": "regex",
+          "options": {
+           "pattern": "/▲$/",
+           "result": {
+            "color": "#FF9830",
+            "index": 1
+           }
+          }
+         },
+         {
+          "type": "regex",
+          "options": {
+           "pattern": "/^[0-9]+$/",
+           "result": {
+            "color": "#8e8e8e",
+            "index": 2
+           }
+          }
+         }
+        ]
+       },
+       {
         "id": "custom.cellOptions",
         "value": {
          "type": "color-text"
         }
        },
        {
-        "id": "thresholds",
-        "value": {
-         "mode": "absolute",
-         "steps": [
-          {
-           "color": "text",
-           "value": null
-          },
-          {
-           "color": "#FF9830",
-           "value": 1
-          }
-         ]
-        }
+        "id": "custom.align",
+        "value": "right"
        }
       ]
      },
@@ -2773,7 +2905,7 @@
       "properties": [
        {
         "id": "unit",
-        "value": "dateTimeAsLocal"
+        "value": "dateTimeAsIso"
        }
       ]
      },
@@ -2850,7 +2982,7 @@
       "properties": [
        {
         "id": "unit",
-        "value": "dateTimeAsLocal"
+        "value": "dateTimeAsIso"
        }
       ]
      },
@@ -3079,7 +3211,7 @@
       "properties": [
        {
         "id": "unit",
-        "value": "dateTimeAsLocal"
+        "value": "dateTimeAsIso"
        }
       ]
      },
@@ -3453,7 +3585,7 @@
       "properties": [
        {
         "id": "unit",
-        "value": "dateTimeAsLocal"
+        "value": "dateTimeAsIso"
        }
       ]
      },
@@ -3465,7 +3597,7 @@
       "properties": [
        {
         "id": "unit",
-        "value": "dateTimeAsLocal"
+        "value": "dateTimeAsIso"
        }
       ]
      },

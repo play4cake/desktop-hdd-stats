@@ -18,6 +18,11 @@ ATTR_PENDING = 197        # Current_Pending_Sector
 ATTR_OFFLINE_UNC = 198    # Offline_Uncorrectable
 ATTR_CRC = 199            # UDMA_CRC_Error_Count
 
+# Plausible disk temperature, °C. Some firmware writes garbage into the Device Statistics log (GP log 0x04, page 5):
+# a Patriot P210 (Silicon Motion, firmware HDFED3.2) reports -101..-113 °C there with "Highest/Lowest" = 0, while
+# attribute 194 is correct (29-33). smartctl takes temperature.current from that page.
+TEMP_MIN, TEMP_MAX = 1, 100
+
 # Attributes whose changes go to attr_history (signs of trouble; hour/temperature counters are not here)
 HISTORY_ATTRS = frozenset({5, 10, 183, 184, 187, 188, 196, 197, 198, 199, 200})
 
@@ -133,6 +138,25 @@ def _raw(attr: dict) -> int | None:
     return _int(raw.get("value"))
 
 
+def _temp(v) -> int | None:
+    """Temperature if it is plausible (TEMP_MIN..TEMP_MAX), otherwise None."""
+    t = _int(v)
+    return t if t is not None and TEMP_MIN <= t <= TEMP_MAX else None
+
+
+def _errlog_count(log) -> int | None:
+    """Number of ATA error log entries (extended or summary).
+    A broken Extended Error Log header ("invalid SMART checksum", seen on a Patriot P210) has no count, or 65522
+    with "No Errors Logged". A count without the entries themselves (table) is treated as garbage:
+    smartctl -x always prints the latest entries when there are any."""
+    if not isinstance(log, dict):
+        return None
+    n = _int(log.get("count"))
+    if n is None or (n > 0 and not log.get("table")):
+        return None
+    return n
+
+
 def _standby(j: dict) -> bool:
     msgs = " ".join(str(m.get("string", "")) for m in (_get(j, "smartctl", "messages") or []) if isinstance(m, dict))
     if any(w in msgs.upper() for w in ("STANDBY", "SLEEP")) and "smart_status" not in j:
@@ -208,7 +232,9 @@ def parse(dev: str, j: dict) -> DiskSnapshot:
 
     sp = _get(j, "smart_status", "passed")
     s.smart_passed = sp if isinstance(sp, bool) else None
-    s.temperature = _int(_get(j, "temperature", "current"))
+    t_cur = _int(_get(j, "temperature", "current"))
+    s.temperature = _temp(t_cur)
+    devstat_bad = t_cur is not None and s.temperature is None   # garbage in Device Statistics
     s.power_on_hours = _int(_get(j, "power_on_time", "hours"))
     s.power_cycles = _int(j.get("power_cycle_count"))
     s.interface_speed = _get(j, "interface_speed", "current", "string")
@@ -232,12 +258,16 @@ def parse(dev: str, j: dict) -> DiskSnapshot:
     s.reported_unc, s.crc, s.load_cycles = raw(ATTR_REPORTED_UNC), raw(ATTR_CRC), raw(ATTR_LOAD_CYCLES)
     s.start_stops, s.spin_retry, s.cmd_timeout = raw(ATTR_START_STOP), raw(ATTR_SPIN_RETRY), raw(ATTR_CMD_TIMEOUT)
     if s.temperature is None:
-        s.temperature = raw(194) if 194 in s.attrs else raw(190)
+        s.temperature = _temp(raw(194)) if 194 in s.attrs else None
+    if s.temperature is None:
+        s.temperature = _temp(raw(190)) if 190 in s.attrs else None
     if s.power_on_hours is None and 9 in s.attrs:
         s.power_on_hours = raw(9)
     el = j.get("ata_smart_error_log")
     if isinstance(el, dict):
-        s.ata_errors = _int(_get(el, "extended", "count")) if _get(el, "extended") else _int(_get(el, "summary", "count"))
+        s.ata_errors = _errlog_count(el.get("extended"))
+        if s.ata_errors is None:
+            s.ata_errors = _errlog_count(el.get("summary"))
     st = _get(j, "ata_smart_data", "self_test", "status") or {}
     stv = _int(st.get("value"))
     if stv is not None and (stv >> 4) == 0xF:
@@ -247,6 +277,14 @@ def parse(dev: str, j: dict) -> DiskSnapshot:
     s.extended_minutes = _int(_get(j, "ata_smart_data", "self_test", "polling_minutes", "extended"))
     if s.protocol == "ATA" or s.attrs:
         s.selftests = _selftests_ata(j)
+        # Hours in the ATA self-test log are 16-bit and wrap after 65 535 h (a disk with 85 849 h shows 20 313).
+        # Unwrap against the current power-on hours: the closest value not above them with the same remainder mod 65 536.
+        if s.power_on_hours is not None and s.power_on_hours > 0xFFFF:
+            for t in s.selftests:
+                if t.lifetime_hours is not None and 0 <= t.lifetime_hours <= 0xFFFF:
+                    back = (s.power_on_hours - t.lifetime_hours) % 0x10000
+                    # an entry up to 48 h "ahead" of the power-on counter is not pushed 65 536 h back
+                    t.lifetime_hours = s.power_on_hours - (back - 0x10000 if back > 0x10000 - 48 else back)
 
     # --- NVMe ---
     h = j.get("nvme_smart_health_information_log")
@@ -266,7 +304,7 @@ def parse(dev: str, j: dict) -> DiskSnapshot:
         if s.power_on_hours is None:
             s.power_on_hours = _int(h.get("power_on_hours"))
         if s.temperature is None:
-            s.temperature = _int(h.get("temperature"))
+            s.temperature = _temp(h.get("temperature"))
     op = _get(j, "nvme_self_test_log", "current_self_test_operation", "value")
     if _int(op):
         s.selftest_running = True
@@ -284,7 +322,9 @@ def parse(dev: str, j: dict) -> DiskSnapshot:
             unit = _LBA_UNITS.get(str(s.attrs[aid]["name"]))
             if unit:
                 setattr(s, fld, s.attrs[aid]["raw"] * unit)
-    if s.percentage_used is None:
+    # smartctl takes endurance_used from Device Statistics too (page 7). If the temperature there is garbage, the wear
+    # is not trusted either (the P210 above reports "76 %" at 224 h with 14 average erases, and the value goes down).
+    if s.percentage_used is None and not devstat_bad:
         s.percentage_used = _int(_get(j, "endurance_used", "current_percent"))
     # SATA SSD without endurance_used: wear from a normalized "life left" attribute (100 = new).
     # The id differs between vendors, so the name is checked too (202 on a Seagate HDD is something else).
