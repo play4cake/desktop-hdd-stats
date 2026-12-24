@@ -2,7 +2,7 @@ import unittest
 
 from hddstats.smart import parse
 
-from .helpers import sample, standby_sample
+from .helpers import sample, standby_sample, with_attr
 
 
 class SmartParseTest(unittest.TestCase):
@@ -48,7 +48,10 @@ class SmartParseTest(unittest.TestCase):
     def test_sata_ssd(self):
         s = parse("sdc", sample("ata-ssd-patriot-128g.json"))
         self.assertTrue(s.is_ssd)
-        self.assertEqual(s.percentage_used, 77)       # endurance_used
+        # P210: garbage in Device Statistics (temperature.current = -109) -> temperature from attribute 194,
+        # and endurance_used (77, from the same Device Statistics) is not used
+        self.assertEqual(s.temperature, 30)
+        self.assertIsNone(s.percentage_used)
         self.assertEqual(s.data_written_bytes, 15090 * (32 << 20))  # Host_Writes_32MiB
         self.assertEqual(s.selftests, [])
 
@@ -68,6 +71,46 @@ class SmartParseTest(unittest.TestCase):
         self.assertEqual(s.attrs, {})
         self.assertIsNone(s.realloc)
         self.assertEqual(s.selftests[0].passed, None)  # "Aborted: Self-test command" is not a disk error
+
+    def test_sata_ssd_wear_trusted_with_sane_devstat(self):
+        j = sample("ata-ssd-patriot-128g.json")
+        j["temperature"]["current"] = 31
+        s = parse("sdc", j)
+        self.assertEqual(s.temperature, 31)
+        self.assertEqual(s.percentage_used, 77)       # Device Statistics looks fine -> endurance_used is used
+
+    def test_temperature_out_of_range(self):
+        j = sample("ata-ssd-patriot-128g.json")
+        j["temperature"]["current"] = 0
+        self.assertEqual(parse("sdc", j).temperature, 30)         # 0 °C is not a reading, use 194
+        j = with_attr(j, 194, 200)
+        self.assertIsNone(parse("sdc", j).temperature)            # 194 is garbage too -> better empty
+
+    def test_error_log_broken_header(self):
+        # P210: broken Extended Error Log header - no count, or 65522 with "No Errors Logged"
+        j = sample("ata-ssd-patriot-128g.json")
+        j["ata_smart_error_log"] = {"extended": {"revision": 102, "sectors": 64}}
+        self.assertIsNone(parse("sdc", j).ata_errors)
+        j["ata_smart_error_log"] = {"extended": {"revision": 102, "sectors": 64, "count": 65522}}
+        self.assertIsNone(parse("sdc", j).ata_errors)
+        j["ata_smart_error_log"] = {"extended": {"revision": 102, "sectors": 64}, "summary": {"revision": 1, "count": 0}}
+        self.assertEqual(parse("sdc", j).ata_errors, 0)           # broken extended -> summary
+        j["ata_smart_error_log"] = {"extended": {"revision": 1, "sectors": 6, "count": 1106,
+                                                 "table": [{"error_number": 1106, "lifetime_hours": 0}]}}
+        self.assertEqual(parse("sdc", j).ata_errors, 1106)        # real entries -> the count is right
+
+    def test_selftest_hours_unwrapped_after_65535(self):
+        # power-on hours 85 853, 16-bit 20 313 and 15 218 in the self-test log
+        j = sample("ata-wd-1t.json")
+        j["power_on_time"]["hours"] = 85853
+        tab = j["ata_smart_self_test_log"]["extended"]["table"]
+        tab[0]["lifetime_hours"], tab[1]["lifetime_hours"] = 20313, 15218
+        s = parse("sdb", j)
+        self.assertEqual(s.selftests[0].lifetime_hours, 85849)
+        self.assertEqual(s.selftests[1].lifetime_hours, 80754)
+        tab[0]["lifetime_hours"] = (85853 + 5) % 65536                    # 5 h ahead of the counter
+        self.assertEqual(parse("sdb", j).selftests[0].lifetime_hours, 85858)
+        self.assertEqual(parse("sda", sample("ata-wd-1t.json")).selftests[0].lifetime_hours, 4451)  # < 65 536: unchanged
 
     def test_standby(self):
         s = parse("sdz", standby_sample("sdz"))

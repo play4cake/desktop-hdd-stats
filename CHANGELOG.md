@@ -1,7 +1,36 @@
 # Changelog
 
-## Unreleased
+## 1.2.1
 
+Fixes for disks that report garbage in SMART, and dashboards with a 24-hour clock. Rebuild the server image and import
+the dashboards again; the agent and the database schema are unchanged.
+
+A disk with more than 65 535 power-on hours: its self-tests stored before the upgrade keep the wrapped hours, and the
+first report after the upgrade stores the same tests again with the real hours. To drop the old copies, run once after
+that report:
+
+```sql
+DELETE FROM selftests t USING disks d
+WHERE d.id = t.disk_id AND d.power_on_hours > 65535 AND t.lifetime_hours BETWEEN 0 AND 65535
+  AND EXISTS (SELECT 1 FROM selftests x WHERE x.disk_id = t.disk_id AND x.test_type = t.test_type
+              AND x.status = t.status AND x.lifetime_hours > 65535 AND x.lifetime_hours % 65536 = t.lifetime_hours);
+```
+
+- SMART parsing: a temperature outside 1–100 °C is not used; attribute 194, then 190 (checked the same way) is used
+  instead. A Patriot P210 (Silicon Motion, firmware HDFED3.2) writes −101…−113 °C into Device Statistics while
+  attribute 194 is correct.
+- SMART parsing: `endurance_used` comes from the same Device Statistics log, so it is not used when the temperature
+  there is garbage (that P210 reports "76 %" after 224 hours, and the value goes down).
+- SMART parsing: an ATA error log count without the entries themselves is treated as garbage (a broken Extended Error
+  Log header — "invalid SMART checksum", no count or 65522 with "No Errors Logged"); a broken extended log falls back
+  to the summary log.
+- SMART parsing: hours in the ATA self-test log are 16-bit and wrap after 65 535 h; they are unwrapped against the
+  current power-on hours (a disk with 85 849 h showed 20 313); an entry up to 48 h ahead of the power-on counter is
+  kept as it is.
+- Dashboards: times in tables use a 24-hour clock (`dateTimeAsIso`); `dateTimeAsLocal` followed the browser language
+  and showed AM/PM.
+- Dashboards: in Disks, the counters 5 / 197 / 198 / 187 / 199 / error log are highlighted only if they grew in the last
+  7 days ("N ▲"); an old value that does not grow is grey. These columns are text now, so they sort as text.
 - Dependabot also watches the Python packages, the base image and the images in `compose.yaml` (new PostgreSQL major
   versions are skipped: they need a dump and restore).
 - Dependencies (Dependabot): the base image is `python:3.15-alpine` (was 3.13), `psycopg[binary]>=3.3.10`, `tzdata>=2026.6`.
