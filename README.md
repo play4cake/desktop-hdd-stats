@@ -24,6 +24,9 @@
 | [🧭 How it works](#en-how) | [🧭 Как устроено](#ru-how) |
 | [🐳 1. Server with Docker](#en-docker) | [🐳 1. Сервер с Docker](#ru-docker) |
 | [🦭 Or with Podman](#en-podman) | [🦭 Или с Podman](#ru-podman) |
+| [🦭 Or with Podman compose](#en-podman-compose) | [🦭 Или с Podman compose](#ru-podman-compose) |
+| [🐳 Or with Docker, without compose](#en-docker-run) | [🐳 Или с Docker без compose](#ru-docker-run) |
+| [🦭 Or with Podman, without Quadlet](#en-podman-run) | [🦭 Или с Podman без Quadlet](#ru-podman-run) |
 | [🖥️ 2. Add a PC](#en-pc) | [🖥️ 2. Подключить ПК](#ru-pc) |
 | [📊 Grafana](#en-grafana) | [📊 Grafana](#ru-grafana) |
 | [⚙️ Settings](#en-settings) | [⚙️ Настройки](#ru-settings) |
@@ -114,6 +117,66 @@ systemctl daemon-reload && systemctl start hddstats-postgres hddstats
 ```
 
 Your own PostgreSQL instead of `hddstats-postgres`: make a database and an owner role, set `PG_HOST`, `PG_DB`, `PG_USER`, `PG_PASSWORD`. The service makes its tables itself at every start.
+
+<a id="en-podman-compose"></a>
+### 🦭 Or with Podman compose
+
+The same `compose.yaml`. `podman compose` runs docker-compose or podman-compose, whichever is installed. With docker-compose, start the Podman socket first. The image is built by `podman build`, so the build does not depend on the provider; `--format docker` keeps the health check of the image (the OCI format has none):
+
+```bash
+systemctl enable --now podman.socket      # rootful; rootless: systemctl --user enable --now podman.socket
+cp .env.example .env && chmod 600 .env && nano .env
+podman build --format docker -t desktop-hdd-stats -f Containerfile .
+podman compose up -d                      # add --profile caddy for Caddy
+```
+
+<a id="en-docker-run"></a>
+### 🐳 Or with Docker, without compose
+
+PostgreSQL takes `PG_*` from the same `.env`, like the Quadlet file does:
+
+```bash
+docker build -t desktop-hdd-stats -f Containerfile .
+docker network create hddstats
+docker run -d --name hddstats-postgres --network hddstats --network-alias postgres --restart unless-stopped \
+  --env-file .env --shm-size 128m -v hddstats-pgdata:/var/lib/postgresql \
+  -v "$PWD/deploy/postgres/init-grafana-role.sh:/docker-entrypoint-initdb.d/10-grafana-role.sh:ro" \
+  --health-cmd "pg_isready -h 127.0.0.1" --health-interval 10s --health-timeout 5s --health-retries 10 \
+  --entrypoint /bin/sh docker.io/library/postgres:18-alpine \
+  -c 'export POSTGRES_DB="${PG_DB:-hddstats}" POSTGRES_USER="${PG_USER:-hddstats}" POSTGRES_PASSWORD="$PG_PASSWORD"; exec docker-entrypoint.sh postgres'
+until [ "$(docker inspect -f '{{.State.Health.Status}}' hddstats-postgres)" = healthy ]; do sleep 2; done
+docker run -d --name hddstats --network hddstats --restart unless-stopped --env-file .env -e PG_HOST=postgres \
+  -p 127.0.0.1:8088:8088 -p 127.0.0.1:9888:9888 \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --memory 192m --pids-limit 64 \
+  --log-opt max-size=2m --log-opt max-file=3 \
+  desktop-hdd-stats
+curl -s http://127.0.0.1:9888/status                    # "ok": true
+```
+
+The health check of the service comes from the image. Caddy: run `caddy:2-alpine` with [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile) on the same network, or use your own reverse proxy.
+
+<a id="en-podman-run"></a>
+### 🦭 Or with Podman, without Quadlet
+
+```bash
+podman build -t localhost/desktop-hdd-stats -f Containerfile .
+podman network create hddstats
+podman run -d --name hddstats-postgres --network hddstats --network-alias postgres --restart unless-stopped \
+  --env-file .env --shm-size 128m -v hddstats-pgdata:/var/lib/postgresql \
+  -v "$PWD/deploy/postgres/init-grafana-role.sh:/docker-entrypoint-initdb.d/10-grafana-role.sh:ro,Z" \
+  --health-cmd "pg_isready -h 127.0.0.1" --health-interval 10s --health-timeout 5s --health-retries 10 \
+  --entrypoint /bin/sh docker.io/library/postgres:18-alpine \
+  -c 'export POSTGRES_DB="${PG_DB:-hddstats}" POSTGRES_USER="${PG_USER:-hddstats}" POSTGRES_PASSWORD="$PG_PASSWORD"; exec docker-entrypoint.sh postgres'
+until [ "$(podman inspect -f '{{.State.Health.Status}}' hddstats-postgres)" = healthy ]; do sleep 2; done
+podman run -d --name hddstats --network hddstats --restart unless-stopped --env-file .env -e PG_HOST=postgres \
+  -p 127.0.0.1:8088:8088 -p 127.0.0.1:9888:9888 \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --memory 192m --pids-limit 64 \
+  --health-cmd "python -m hddstats healthcheck" --health-interval 30s --health-timeout 5s --health-retries 3 \
+  --health-start-period 30s \
+  localhost/desktop-hdd-stats
+```
+
+Podman builds images in the OCI format, which has no health check, so it is given here. `--restart` does not survive a reboot of the host by itself: use Quadlet above for that, or enable `podman-restart.service`.
 
 <a id="en-pc"></a>
 ## 🖥️ 2. Add a PC
@@ -297,6 +360,66 @@ systemctl daemon-reload && systemctl start hddstats-postgres hddstats
 ```
 
 Свой PostgreSQL вместо `hddstats-postgres`: создайте базу и роль-владельца, задайте `PG_HOST`, `PG_DB`, `PG_USER`, `PG_PASSWORD`. Таблицы сервис создаёт сам при каждом старте.
+
+<a id="ru-podman-compose"></a>
+### 🦭 Или с Podman compose
+
+Тот же `compose.yaml`. `podman compose` запускает docker-compose или podman-compose — какой установлен. Для docker-compose сначала включите сокет Podman. Образ собирает `podman build`, поэтому сборка не зависит от провайдера; `--format docker` сохраняет проверку здоровья из образа (в формате OCI её нет):
+
+```bash
+systemctl enable --now podman.socket      # rootful; rootless: systemctl --user enable --now podman.socket
+cp .env.example .env && chmod 600 .env && nano .env
+podman build --format docker -t desktop-hdd-stats -f Containerfile .
+podman compose up -d                      # с --profile caddy — ещё и Caddy
+```
+
+<a id="ru-docker-run"></a>
+### 🐳 Или с Docker без compose
+
+PostgreSQL берёт `PG_*` из того же `.env`, как и файл Quadlet:
+
+```bash
+docker build -t desktop-hdd-stats -f Containerfile .
+docker network create hddstats
+docker run -d --name hddstats-postgres --network hddstats --network-alias postgres --restart unless-stopped \
+  --env-file .env --shm-size 128m -v hddstats-pgdata:/var/lib/postgresql \
+  -v "$PWD/deploy/postgres/init-grafana-role.sh:/docker-entrypoint-initdb.d/10-grafana-role.sh:ro" \
+  --health-cmd "pg_isready -h 127.0.0.1" --health-interval 10s --health-timeout 5s --health-retries 10 \
+  --entrypoint /bin/sh docker.io/library/postgres:18-alpine \
+  -c 'export POSTGRES_DB="${PG_DB:-hddstats}" POSTGRES_USER="${PG_USER:-hddstats}" POSTGRES_PASSWORD="$PG_PASSWORD"; exec docker-entrypoint.sh postgres'
+until [ "$(docker inspect -f '{{.State.Health.Status}}' hddstats-postgres)" = healthy ]; do sleep 2; done
+docker run -d --name hddstats --network hddstats --restart unless-stopped --env-file .env -e PG_HOST=postgres \
+  -p 127.0.0.1:8088:8088 -p 127.0.0.1:9888:9888 \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --memory 192m --pids-limit 64 \
+  --log-opt max-size=2m --log-opt max-file=3 \
+  desktop-hdd-stats
+curl -s http://127.0.0.1:9888/status                    # "ok": true
+```
+
+Проверка здоровья сервиса встроена в образ. Caddy: запустите `caddy:2-alpine` с [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile) в той же сети или поставьте свой обратный прокси.
+
+<a id="ru-podman-run"></a>
+### 🦭 Или с Podman без Quadlet
+
+```bash
+podman build -t localhost/desktop-hdd-stats -f Containerfile .
+podman network create hddstats
+podman run -d --name hddstats-postgres --network hddstats --network-alias postgres --restart unless-stopped \
+  --env-file .env --shm-size 128m -v hddstats-pgdata:/var/lib/postgresql \
+  -v "$PWD/deploy/postgres/init-grafana-role.sh:/docker-entrypoint-initdb.d/10-grafana-role.sh:ro,Z" \
+  --health-cmd "pg_isready -h 127.0.0.1" --health-interval 10s --health-timeout 5s --health-retries 10 \
+  --entrypoint /bin/sh docker.io/library/postgres:18-alpine \
+  -c 'export POSTGRES_DB="${PG_DB:-hddstats}" POSTGRES_USER="${PG_USER:-hddstats}" POSTGRES_PASSWORD="$PG_PASSWORD"; exec docker-entrypoint.sh postgres'
+until [ "$(podman inspect -f '{{.State.Health.Status}}' hddstats-postgres)" = healthy ]; do sleep 2; done
+podman run -d --name hddstats --network hddstats --restart unless-stopped --env-file .env -e PG_HOST=postgres \
+  -p 127.0.0.1:8088:8088 -p 127.0.0.1:9888:9888 \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --memory 192m --pids-limit 64 \
+  --health-cmd "python -m hddstats healthcheck" --health-interval 30s --health-timeout 5s --health-retries 3 \
+  --health-start-period 30s \
+  localhost/desktop-hdd-stats
+```
+
+Podman собирает образы в формате OCI, где нет проверки здоровья, поэтому она задана здесь. Сам по себе `--restart` перезагрузку хоста не переживает: для этого есть Quadlet выше или служба `podman-restart.service`.
 
 <a id="ru-pc"></a>
 ## 🖥️ 2. Подключить ПК
