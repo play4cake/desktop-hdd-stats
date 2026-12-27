@@ -71,6 +71,9 @@ class StorePgTest(unittest.TestCase):
         self.assertEqual(self.q("SELECT count(*) AS n FROM boots")[0]["n"], 1)
         self.assertGreater(self.q("SELECT count(*) AS n FROM selftests")[0]["n"], 3)
         self.assertEqual(self.host()["info"], {"os": "Ubuntu 26.04"})
+        # the queue returns the PC name (JOIN hosts) for the "host" field of the alert gateway
+        nxt = self.store.outbox_next(datetime.now(timezone.utc) + timedelta(minutes=5))
+        self.assertEqual((nxt["kind"], nxt["host_name"]), ("new_host", "desktop-test"))
 
         # 2. delivering the same report again changes nothing
         now = datetime.now(timezone.utc)

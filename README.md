@@ -225,6 +225,8 @@ Server (`.env` or `/etc/desktop-hdd-stats.env`):
 | `GRAFANA_ROLE` | `hddstats_grafana` | read-only role that gets SELECT; empty = none |
 | `TG_BOT_TOKEN`, `TG_CHAT_ID` | — | Telegram; empty = no messages |
 | `TG_DRY_RUN` | `0` | `1` = write the messages to the log instead |
+| `TV_URL`, `TV_TOKEN` | — | optional alert gateway (`POST ${TV_URL}/v1/send`, e.g. telegram-visord-notify); alerts go there signed with the PC name, self-test progress always goes straight to the bot |
+| `TV_FALLBACK_AFTER` | `600` | gateway down longer than this (seconds) → straight to the bot with a note |
 | `UI_LANG` | `en` | `en` or `ru` |
 | `DISPLAY_TZ` | `UTC` | time zone of the times in the messages |
 | `OVERHEAT_C`, `OVERHEAT_CLEAR_C` | `55`, `50` | overheat, and back to normal |
@@ -456,7 +458,7 @@ sudo hdd-agent status
 <a id="ru-settings"></a>
 ## ⚙️ Настройки
 
-Таблицы — [в английской части](#en-settings), названия одинаковые. Главное: `PG_PASSWORD`, `TG_BOT_TOKEN`, `TG_CHAT_ID`, `UI_LANG=ru`, `DISPLAY_TZ` (например `Europe/Moscow`), пороги `OVERHEAT_C` / `OVERHEAT_CLEAR_C`. У агента: `HDD_SELFTEST_DAYS`, `HDD_SELFTEST_EXCLUDE` (пусто — тестировать и NVMe).
+Таблицы — [в английской части](#en-settings), названия одинаковые. Главное: `PG_PASSWORD`, `TG_BOT_TOKEN`, `TG_CHAT_ID` (или шлюз алертов `TV_URL` / `TV_TOKEN` / `TV_FALLBACK_AFTER`), `UI_LANG=ru`, `DISPLAY_TZ` (например `Europe/Moscow`), пороги `OVERHEAT_C` / `OVERHEAT_CLEAR_C`. У агента: `HDD_SELFTEST_DAYS`, `HDD_SELFTEST_EXCLUDE` (пусто — тестировать и NVMe).
 
 <a id="ru-commands"></a>
 ## 🛠️ Команды

@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.3.0
+
+Optional alert gateway and a roomier dashboard. Rebuild the server image and import the dashboards again; the agent and
+the database schema are unchanged.
+
+- Alert gateway (optional): `TV_URL`, `TV_TOKEN`, `TV_FALLBACK_AFTER` (default 600 s). When set, problem alerts go to
+  `POST ${TV_URL}/v1/send` (the API of telegram-visord-notify) on behalf of the PC they are about, without our own footer —
+  the gateway signs them and picks the bot. Self-test progress messages (running → result) still go straight to the bot,
+  because they are deleted later by `message_id`. A rejected key (401/403) sends straight to the bot; a gateway that is down
+  keeps the message in the queue, and after `TV_FALLBACK_AFTER` it goes straight to the bot with a note. With only the
+  gateway set and no bot, messages still work.
+- The Telegram queue returns the PC name with each message (for the gateway's `host`).
+- Dashboards: taller "PCs" (11), "Disks" (17) and "Events" (12) panels; in the service row the Telegram messages table
+  is on the left, "Requests by result" and "Accepted reports" are stacked on the right. Panel order follows Grafana's own
+  (by position), so a dashboard saved from the UI compares cleanly with the generated one.
+
 ## 1.2.1
 
 Fixes for disks that report garbage in SMART, and dashboards with a 24-hour clock. Rebuild the server image and import

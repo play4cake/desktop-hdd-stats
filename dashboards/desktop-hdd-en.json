@@ -1396,7 +1396,7 @@
     "uid": "${ds_pg}"
    },
    "gridPos": {
-    "h": 6,
+    "h": 11,
     "w": 24,
     "x": 0,
     "y": 16
@@ -1522,7 +1522,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 22
+    "y": 27
    },
    "targets": [
     {
@@ -1591,7 +1591,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 22
+    "y": 27
    },
    "targets": [
     {
@@ -1660,7 +1660,7 @@
     "h": 7,
     "w": 24,
     "x": 0,
-    "y": 30
+    "y": 35
    },
    "targets": [
     {
@@ -1780,7 +1780,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 37
+    "y": 42
    }
   },
   {
@@ -1793,10 +1793,10 @@
     "uid": "${ds_pg}"
    },
    "gridPos": {
-    "h": 10,
+    "h": 17,
     "w": 24,
     "x": 0,
-    "y": 38
+    "y": 43
    },
    "targets": [
     {
@@ -2417,7 +2417,7 @@
     "h": 7,
     "w": 24,
     "x": 0,
-    "y": 48
+    "y": 60
    },
    "targets": [
     {
@@ -2491,7 +2491,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 55
+    "y": 67
    }
   },
   {
@@ -2507,7 +2507,7 @@
     "h": 9,
     "w": 24,
     "x": 0,
-    "y": 56
+    "y": 68
    },
    "targets": [
     {
@@ -2576,7 +2576,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 65
+    "y": 77
    },
    "targets": [
     {
@@ -2647,7 +2647,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 65
+    "y": 77
    },
    "targets": [
     {
@@ -2718,7 +2718,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 73
+    "y": 85
    },
    "targets": [
     {
@@ -2786,7 +2786,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 73
+    "y": 85
    },
    "targets": [
     {
@@ -2854,7 +2854,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 81
+    "y": 93
    }
   },
   {
@@ -2870,7 +2870,7 @@
     "h": 8,
     "w": 12,
     "x": 0,
-    "y": 82
+    "y": 94
    },
    "targets": [
     {
@@ -2948,7 +2948,7 @@
     "h": 8,
     "w": 12,
     "x": 12,
-    "y": 82
+    "y": 94
    },
    "targets": [
     {
@@ -3045,7 +3045,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 90
+    "y": 102
    }
   },
   {
@@ -3058,10 +3058,10 @@
     "uid": "${ds_pg}"
    },
    "gridPos": {
-    "h": 8,
+    "h": 12,
     "w": 8,
     "x": 0,
-    "y": 91
+    "y": 103
    },
    "targets": [
     {
@@ -3173,10 +3173,10 @@
     "uid": "${ds_pg}"
    },
    "gridPos": {
-    "h": 8,
+    "h": 12,
     "w": 16,
     "x": 8,
-    "y": 91
+    "y": 103
    },
    "targets": [
     {
@@ -3274,76 +3274,123 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 99
+    "y": 115
    }
   },
   {
    "id": 40,
-   "type": "timeseries",
-   "title": "Accepted reports",
+   "type": "table",
+   "title": "Telegram messages (last 30)",
    "description": "",
    "datasource": {
-    "type": "prometheus",
-    "uid": "${ds_prom}"
+    "type": "grafana-postgresql-datasource",
+    "uid": "${ds_pg}"
    },
    "gridPos": {
-    "h": 7,
-    "w": 8,
+    "h": 15,
+    "w": 11,
     "x": 0,
-    "y": 100
+    "y": 116
    },
    "targets": [
     {
      "datasource": {
-      "type": "prometheus",
-      "uid": "${ds_prom}"
+      "type": "grafana-postgresql-datasource",
+      "uid": "${ds_pg}"
      },
-     "expr": "sum by (host) (increase(desktop_hdd_reports_total{job=\"desktop-hdd-stats\"}[$__interval]))",
-     "legendFormat": "{{host}}",
      "refId": "A",
-     "range": true,
-     "instant": false,
-     "interval": "1h"
+     "rawQuery": true,
+     "editorMode": "code",
+     "format": "table",
+     "rawSql": "SELECT n.created_at AS \"created\", h.name AS \"PC\",\n  n.kind AS \"kind\", n.state AS \"state\", n.attempts AS \"tries\",\n  n.sent_at AS \"sent\", n.last_error AS \"error\"\nFROM notifications n LEFT JOIN hosts h ON h.id = n.host_id ORDER BY n.id DESC LIMIT 30"
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "unit": "none",
      "custom": {
-      "drawStyle": "bars",
-      "lineWidth": 1,
-      "fillOpacity": 80,
-      "gradientMode": "none",
-      "showPoints": "never",
-      "lineInterpolation": "linear",
-      "spanNulls": false,
-      "insertNulls": false,
-      "stacking": {
-       "mode": "normal",
-       "group": "A"
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
       },
-      "barAlignment": 0,
-      "axisSoftMin": 0
-     },
-     "color": {
-      "mode": "palette-classic"
-     },
-     "decimals": 0
+      "filterable": true
+     }
     },
-    "overrides": []
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "created"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsIso"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "sent"
+      },
+      "properties": [
+       {
+        "id": "unit",
+        "value": "dateTimeAsIso"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "state"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "sent": {
+            "text": "sent",
+            "color": "#56A64B",
+            "index": 0
+           },
+           "deleted": {
+            "text": "replaced by result",
+            "color": "#8e8e8e",
+            "index": 1
+           },
+           "pending": {
+            "text": "queued",
+            "color": "#FF9830",
+            "index": 2
+           },
+           "failed": {
+            "text": "not sent",
+            "color": "#E02F44",
+            "index": 3
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       }
+      ]
+     }
+    ]
    },
    "options": {
-    "legend": {
-     "displayMode": "table",
-     "placement": "right",
-     "showLegend": true,
-     "calcs": [
-      "sum"
-     ]
-    },
-    "tooltip": {
-     "mode": "multi",
-     "sort": "desc"
+    "showHeader": true,
+    "cellHeight": "sm",
+    "footer": {
+     "show": false
     }
    }
   },
@@ -3358,9 +3405,9 @@
    },
    "gridPos": {
     "h": 7,
-    "w": 8,
-    "x": 8,
-    "y": 100
+    "w": 12,
+    "x": 11,
+    "y": 116
    },
    "targets": [
     {
@@ -3540,118 +3587,71 @@
   },
   {
    "id": 42,
-   "type": "table",
-   "title": "Telegram messages (last 30)",
+   "type": "timeseries",
+   "title": "Accepted reports",
    "description": "",
    "datasource": {
-    "type": "grafana-postgresql-datasource",
-    "uid": "${ds_pg}"
+    "type": "prometheus",
+    "uid": "${ds_prom}"
    },
    "gridPos": {
-    "h": 7,
-    "w": 8,
-    "x": 16,
-    "y": 100
+    "h": 8,
+    "w": 12,
+    "x": 11,
+    "y": 123
    },
    "targets": [
     {
      "datasource": {
-      "type": "grafana-postgresql-datasource",
-      "uid": "${ds_pg}"
+      "type": "prometheus",
+      "uid": "${ds_prom}"
      },
+     "expr": "sum by (host) (increase(desktop_hdd_reports_total{job=\"desktop-hdd-stats\"}[$__interval]))",
+     "legendFormat": "{{host}}",
      "refId": "A",
-     "rawQuery": true,
-     "editorMode": "code",
-     "format": "table",
-     "rawSql": "SELECT n.created_at AS \"created\", h.name AS \"PC\",\n  n.kind AS \"kind\", n.state AS \"state\", n.attempts AS \"tries\",\n  n.sent_at AS \"sent\", n.last_error AS \"error\"\nFROM notifications n LEFT JOIN hosts h ON h.id = n.host_id ORDER BY n.id DESC LIMIT 30"
+     "range": true,
+     "instant": false,
+     "interval": "1h"
     }
    ],
    "fieldConfig": {
     "defaults": {
+     "unit": "none",
      "custom": {
-      "align": "auto",
-      "cellOptions": {
-       "type": "auto"
+      "drawStyle": "bars",
+      "lineWidth": 1,
+      "fillOpacity": 80,
+      "gradientMode": "none",
+      "showPoints": "never",
+      "lineInterpolation": "linear",
+      "spanNulls": false,
+      "insertNulls": false,
+      "stacking": {
+       "mode": "normal",
+       "group": "A"
       },
-      "filterable": true
-     }
+      "barAlignment": 0,
+      "axisSoftMin": 0
+     },
+     "color": {
+      "mode": "palette-classic"
+     },
+     "decimals": 0
     },
-    "overrides": [
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "created"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "dateTimeAsIso"
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "sent"
-      },
-      "properties": [
-       {
-        "id": "unit",
-        "value": "dateTimeAsIso"
-       }
-      ]
-     },
-     {
-      "matcher": {
-       "id": "byName",
-       "options": "state"
-      },
-      "properties": [
-       {
-        "id": "mappings",
-        "value": [
-         {
-          "type": "value",
-          "options": {
-           "sent": {
-            "text": "sent",
-            "color": "#56A64B",
-            "index": 0
-           },
-           "deleted": {
-            "text": "replaced by result",
-            "color": "#8e8e8e",
-            "index": 1
-           },
-           "pending": {
-            "text": "queued",
-            "color": "#FF9830",
-            "index": 2
-           },
-           "failed": {
-            "text": "not sent",
-            "color": "#E02F44",
-            "index": 3
-           }
-          }
-         }
-        ]
-       },
-       {
-        "id": "custom.cellOptions",
-        "value": {
-         "type": "color-text"
-        }
-       }
-      ]
-     }
-    ]
+    "overrides": []
    },
    "options": {
-    "showHeader": true,
-    "cellHeight": "sm",
-    "footer": {
-     "show": false
+    "legend": {
+     "displayMode": "table",
+     "placement": "right",
+     "showLegend": true,
+     "calcs": [
+      "sum"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
     }
    }
   }
