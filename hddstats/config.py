@@ -32,6 +32,9 @@ class Config:
     tg_token: str
     tg_chat: str
     tg_dry_run: bool
+    tv_url: str                 # optional alert gateway, POST ${TV_URL}/v1/send
+    tv_token: str
+    tv_fallback_s: int          # gateway down longer than this -> straight to the bot
     tz: str
     overheat_c: int
     overheat_clear_c: int
@@ -66,6 +69,7 @@ class Config:
             pg_password=e("PG_PASSWORD", ""),
             ingest_port=_int("INGEST_PORT", 8088), status_port=_int("STATUS_PORT", 9888), bind=e("BIND", "0.0.0.0"),
             tg_token=e("TG_BOT_TOKEN", ""), tg_chat=e("TG_CHAT_ID", ""), tg_dry_run=_bool("TG_DRY_RUN"),
+            tv_url=e("TV_URL", ""), tv_token=e("TV_TOKEN", ""), tv_fallback_s=_int("TV_FALLBACK_AFTER", 600),
             tz=e("DISPLAY_TZ", "UTC") or "UTC",
             overheat_c=_int("OVERHEAT_C", 55), overheat_clear_c=_int("OVERHEAT_CLEAR_C", 50),
             online_window_s=_int("ONLINE_WINDOW_S", 25 * 60), rate_per_min=_int("RATE_PER_MIN", 30),

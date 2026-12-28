@@ -63,7 +63,8 @@ class Service:
         self.renderer = Renderer(cfg.tz)
         self.store = store or Store(cfg.conninfo, self.renderer, Thresholds(cfg.overheat_c, cfg.overheat_clear_c),
                                     grafana_role=cfg.grafana_role)
-        self.tg = tg or Telegram(cfg.tg_token, cfg.tg_chat, dry_run=cfg.tg_dry_run)
+        self.tg = tg or Telegram(cfg.tg_token, cfg.tg_chat, dry_run=cfg.tg_dry_run, visor_url=cfg.tv_url,
+                                 visor_token=cfg.tv_token, visor_fallback=cfg.tv_fallback_s)
         self.started = time.monotonic()
         self.counters: Counter = Counter()
         self.per_host = _Window(cfg.rate_per_min, 60)
@@ -166,7 +167,8 @@ class Service:
             if n is None:
                 break
             try:
-                mid = self.tg.send(n["text"])
+                mid = self.tg.send(n["text"], kind=n.get("kind"), host=n.get("host_name"),
+                                   created=n.get("created_at"))
             except TgError as e:
                 attempts = n["attempts"] + 1
                 give_up = e.permanent or attempts >= OUTBOX_MAX_ATTEMPTS

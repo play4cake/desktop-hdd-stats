@@ -18,7 +18,7 @@ def cfg(**kw) -> Config:
     base = dict(pg_host="x", pg_port=5432, pg_db="x", pg_user="x", pg_password="", ingest_port=0, status_port=0,
                 bind="127.0.0.1", tg_token="t", tg_chat="c", tg_dry_run=False, tz="UTC", overheat_c=55,
                 overheat_clear_c=50, online_window_s=1500, rate_per_min=3, raw_days=90, sample_days=730,
-                report_days=400, notif_days=180)
+                report_days=400, notif_days=180, tv_url="", tv_token="", tv_fallback_s=600)
     base.update(kw)
     return Config(**base)
 
@@ -63,10 +63,11 @@ class FakeTg:
     def __init__(self, fail=None):
         self.fail, self.sent, self.deleted = fail, [], []
 
-    def send(self, text):
+    def send(self, text, kind=None, host=None, created=None):
         if self.fail:
             raise self.fail
         self.sent.append(text)
+        self.meta = getattr(self, "meta", []) + [(kind, host)]
         return 100 + len(self.sent)
 
     def delete(self, mid):

@@ -368,8 +368,9 @@ class Store:
     # --- Telegram outbox ---------------------------------------------------------------------------------
     def outbox_next(self, now: datetime) -> dict | None:
         with self.connect() as c:
-            return c.execute("SELECT * FROM notifications WHERE state = 'pending' AND next_try_at <= %s "
-                             "ORDER BY id LIMIT 1", (now,)).fetchone()
+            # the PC name goes to the alert gateway: the message is signed with the PC it is about
+            return c.execute("SELECT n.*, h.name AS host_name FROM notifications n LEFT JOIN hosts h ON h.id = n.host_id "
+                             "WHERE n.state = 'pending' AND n.next_try_at <= %s ORDER BY n.id LIMIT 1", (now,)).fetchone()
 
     def outbox_sent(self, nid: int, message_id: int | None, now: datetime) -> None:
         with self.connect() as c:

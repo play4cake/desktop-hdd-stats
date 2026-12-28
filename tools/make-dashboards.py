@@ -444,12 +444,12 @@ FROM p ORDER BY ts DESC LIMIT 50""", 0, y, 24, 6, overrides=[
   h.info->>'cpu' AS "{q(T['cpu'])}", round((h.info->>'mem_bytes')::numeric / 1073741824) AS "{q(T['ram'])}",
   h.agent_version AS "{q(T['agent'])}"
 FROM hosts h LEFT JOIN LATERAL (SELECT booted_at FROM boots WHERE host_id = h.id ORDER BY booted_at DESC LIMIT 1) b ON true
-WHERE {HOSTF} ORDER BY 1""", 0, y, 24, 6, overrides=[
+WHERE {HOSTF} ORDER BY 1""", 0, y, 24, 11, overrides=[
             col(T["online"], *self.vmap({"1": (T["online"], GREEN), "0": (T["off"], GREY)})),
             col(T["last_report"], unit("dateTimeFromNow")), col(T["booted"], unit("dateTimeAsIso")),
             col(T["running"], unit("s"), dec(0)),
         ]))
-        y += 6
+        y += 11
         P += [
             self.ts(T["hours_day"], [self.sql(f"""WITH days AS (
   SELECT (dl AT TIME ZONE '$tz') AS d0, ((dl + interval '1 day') AT TIME ZONE '$tz') AS d1
@@ -500,7 +500,7 @@ WHERE {HOSTF} AND b.last_report_at > $__timeFrom()::timestamptz ORDER BY b.boote
   CASE WHEN d.last_selftest_hours IS NOT NULL AND d.power_on_hours IS NOT NULL
        THEN ((d.power_on_hours - d.last_selftest_hours) % 65536 + 65536) % 65536 END AS "{q(T['selftest_ago'])}",
   d.last_data_at AS "{q(T['data_at'])}", d.firmware AS "{q(T['fw'])}"
-FROM disks d JOIN hosts h ON h.id = d.host_id WHERE {HOSTF} ORDER BY 1, 2""", 0, y, 24, 10, overrides=[
+FROM disks d JOIN hosts h ON h.id = d.host_id WHERE {HOSTF} ORDER BY 1, 2""", 0, y, 24, 17, overrides=[
             col(T["size"], unit("decbytes"), dec(0)), col(T["written"], unit("decbytes"), dec(1)),
             col(T["poh"], unit("h"), dec(0)),
             col(T["t"], *self.bg((GREEN, None), (YELLOW, 45), (ORANGE, 50), (RED, 55))),
@@ -514,7 +514,7 @@ FROM disks d JOIN hosts h ON h.id = d.host_id WHERE {HOSTF} ORDER BY 1, 2""", 0,
                                         "gone": ("❓ " + T["gone"], RED), "nodata": (T["pc_off"], GREY)})),
             col(T["data_at"], unit("dateTimeFromNow")), col(T["model"], self.width(272)),
         ], desc=T["disks_desc"]))
-        y += 10
+        y += 17
         P.append({"id": self.id(), "type": "bargauge", "title": T["temp_now"], "datasource": PG,
                   "gridPos": {"h": 7, "w": 24, "x": 0, "y": y},
                   "targets": [self.sql(f"SELECT {DISKNAME} AS metric, d.temperature AS value FROM {DH} "
@@ -597,36 +597,38 @@ WHERE (h.name IN ($host) OR h.name IS NULL) ORDER BY t.first_seen_at DESC, t.lif
         P.append(self.ts(T["events_day"], [self.sql("SELECT $__timeGroupAlias(e.ts, '1d'), e.severity AS metric, count(*) AS \" \" "
                                                     "FROM events e LEFT JOIN hosts h ON h.id = e.host_id WHERE $__timeFilter(e.ts) "
                                                     "AND (h.name IN ($host) OR h.name IS NULL) GROUP BY 1, 2 ORDER BY 1",
-                                                    fmt="time_series")], 0, y, 8, 8, draw="bars", stack=True, decimals=0,
+                                                    fmt="time_series")], 0, y, 8, 12, draw="bars", stack=True, decimals=0,
                          overrides=[self.color_ov("critical", RED), self.color_ov("warning", ORANGE),
                                     self.color_ov("info", BLUE)]))
         P.append(self.table(T["events"], f"""SELECT e.ts AS "{q(T['time'])}", h.name AS "{q(T['pc'])}", d.device AS "{q(T['disk'])}",
   e.severity AS "{q(T['severity'])}", e.kind AS "{q(T['kind'])}", e.message AS "{q(T['what'])}"
 FROM events e LEFT JOIN hosts h ON h.id = e.host_id LEFT JOIN disks d ON d.id = e.disk_id
-WHERE $__timeFilter(e.ts) AND (h.name IN ($host) OR h.name IS NULL) ORDER BY e.ts DESC LIMIT 300""", 8, y, 16, 8, overrides=[
+WHERE $__timeFilter(e.ts) AND (h.name IN ($host) OR h.name IS NULL) ORDER BY e.ts DESC LIMIT 300""", 8, y, 16, 12, overrides=[
             col(T["time"], unit("dateTimeAsIso")), col(T["severity"], *self.vmap(sev)),
         ], no_value=T["no_events"]))
-        y += 8
+        y += 12
 
         # --- service details ---
         P.append(self.row(T["svc_row"], y)); y += 1
+        # Telegram messages on the left (11x15), "by result" and "accepted" stacked on the right;
+        # panel order = Grafana's own (by y, then x), so a dashboard saved from the UI compares cleanly
         P += [
-            self.ts(T["accepted"], [self.tgt(f"sum by (host) (increase(desktop_hdd_reports_total{{{J}}}[$__interval]))", "{{host}}",
-                                             interval="1h")], 0, y, 8, 7, draw="bars", stack=True, decimals=0, ds=PROM),
+            self.table(T["tg_msgs"], f"""SELECT n.created_at AS "{q(T['created'])}", h.name AS "{q(T['pc'])}",
+  n.kind AS "{q(T['kind'])}", n.state AS "{q(T['state'])}", n.attempts AS "{q(T['tries'])}",
+  n.sent_at AS "{q(T['sent_at'])}", n.last_error AS "{q(T['error'])}"
+FROM notifications n LEFT JOIN hosts h ON h.id = n.host_id ORDER BY n.id DESC LIMIT 30""", 0, y, 11, 15, overrides=[
+                col(T["created"], unit("dateTimeAsIso")), col(T["sent_at"], unit("dateTimeAsIso")),
+                col(T["state"], *self.vmap({"sent": (T["sent"], GREEN), "deleted": (T["replaced"], GREY),
+                                            "pending": (T["queued"], ORANGE), "failed": (T["not_sent"], RED)}))]),
             self.ts(T["by_result"], [self.tgt(f"sum by (result) (increase(desktop_hdd_stats_requests_total{{{J}}}[$__interval]))",
-                                              "{{result}}", interval="1h")], 8, y, 8, 7, draw="bars", stack=True, decimals=0,
+                                              "{{result}}", interval="1h")], 11, y, 12, 7, draw="bars", stack=True, decimals=0,
                     ds=PROM, desc=T["by_result_desc"],
                     overrides=[self.color_ov("ok", GREEN), self.color_ov("duplicate", GREY), self.color_ov("auth", RED),
                                self.color_ov("auth_blocked", RED), self.color_ov("rate", ORANGE),
                                self.color_ov("bad", ORANGE), self.color_ov("host_mismatch", RED),
                                self.color_ov("db", PURPLE)]),
-            self.table(T["tg_msgs"], f"""SELECT n.created_at AS "{q(T['created'])}", h.name AS "{q(T['pc'])}",
-  n.kind AS "{q(T['kind'])}", n.state AS "{q(T['state'])}", n.attempts AS "{q(T['tries'])}",
-  n.sent_at AS "{q(T['sent_at'])}", n.last_error AS "{q(T['error'])}"
-FROM notifications n LEFT JOIN hosts h ON h.id = n.host_id ORDER BY n.id DESC LIMIT 30""", 16, y, 8, 7, overrides=[
-                col(T["created"], unit("dateTimeAsIso")), col(T["sent_at"], unit("dateTimeAsIso")),
-                col(T["state"], *self.vmap({"sent": (T["sent"], GREEN), "deleted": (T["replaced"], GREY),
-                                            "pending": (T["queued"], ORANGE), "failed": (T["not_sent"], RED)}))]),
+            self.ts(T["accepted"], [self.tgt(f"sum by (host) (increase(desktop_hdd_reports_total{{{J}}}[$__interval]))", "{{host}}",
+                                             interval="1h")], 11, y + 7, 12, 8, draw="bars", stack=True, decimals=0, ds=PROM),
         ]
 
         return {

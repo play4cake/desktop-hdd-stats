@@ -21,6 +21,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "row_nvme_media_errors": "err.",
         # Telegram messages
         "late": "🕓 <i>collected {when}, delivered late</i>",
+        "visor_bypass": "<i>⚠️ bypassing the gateway: down for {min} min</i>",
         "selftest_running": "▶️ <b>SMART: {kind} self-test running</b>",
         "selftest_times": "{start} → ~{end} · result ~{report}",
         "selftest_no_disks": "no disks to test",
@@ -121,6 +122,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "row_offline_unc": "некор.",
         "row_nvme_media_errors": "ошиб.",
         "late": "🕓 <i>собрано {when}, доставлено с опозданием</i>",
+        "visor_bypass": "<i>⚠️ мимо шлюза: недоступен {min} мин</i>",
         "selftest_running": "▶️ <b>SMART: {kind} самотест идёт</b>",
         "selftest_times": "{start} → ~{end} · итог ~{report}",
         "selftest_no_disks": "дисков для теста нет",
