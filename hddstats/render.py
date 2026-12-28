@@ -1,7 +1,8 @@
 """Telegram message texts (HTML).
 
-A disk row looks like "sda WD10EZEX-00WN4A0   1T 29° 4.4k h"; the footer is italic "host · service · tag · HH:MM".
-Words come from texts.py in the configured language.
+A disk row looks like "sda WD10EZEX-00WN4A0   1T 29° 4.4k h"; the footer is italic
+"desktop-hdd-stats 1.4.0 · host · tag · HH:MM" (service and version first). The first line of an alert names the PC,
+a "👉 what to do" line comes before the footer. Words come from texts.py in the configured language.
 """
 from __future__ import annotations
 
@@ -10,11 +11,16 @@ import socket
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from . import texts
+from . import __version__, texts
 from .analyze import Event, short_model
 from .texts import t
 
 SERVICE = "desktop-hdd-stats"
+SIGN = f"{SERVICE} {__version__}"           # the footer, and the service name for the alert gateway
+# what to do about a smartd event (SMARTD_FAILTYPE): texts key; an unknown type -> "todo_smartd"
+SMARTD_TODO = {"Health": "todo_replace", "FailedHealthCheck": "todo_replace", "CurrentPendingSector": "todo_copy",
+               "OfflineUncorrectableSector": "todo_copy", "SelfTest": "todo_copy", "ErrorCount": "todo_xerror",
+               "Usage": "todo_watch", "Temperature": "todo_cool"}
 LATE_AFTER = timedelta(minutes=15)
 ROW_COUNTERS = ("realloc", "pending", "offline_unc", "nvme_media_errors")
 
@@ -48,7 +54,16 @@ class Renderer:
         return self.hm(b) if self.local(a).date() == self.local(b).date() else self.day_hm(b)
 
     def foot(self, host: str, tag: str, when: datetime) -> str:
-        return f"<i>{esc(host)} · {SERVICE} · {esc(tag)} · {self.hm(when)}</i>"
+        return f"<i>{esc(SIGN)} · {esc(host)} · {esc(tag)} · {self.hm(when)}</i>"
+
+    @staticmethod
+    def todo(items) -> str:
+        """The "👉 what to do" line from the hints of the events (each hint once, at most three); none -> ""."""
+        out: list[str] = []
+        for x in items:
+            if x and x not in out:
+                out.append(x)
+        return ("👉 " + esc("; ".join(out[:3])) + "\n") if out else ""
 
     def late(self, collected: datetime, now: datetime) -> str:
         if now - collected < LATE_AFTER:
@@ -100,47 +115,60 @@ class Renderer:
         return self.late(started, now) + "\n".join(lines) + "\n" + self.foot(host, f"{kind}-run", now)
 
     def selftest_done(self, host: str, kind: str, rows: list[tuple[str, str, str | None]], collected: datetime,
-                      now: datetime) -> str:
-        """rows: (icon ✅/⚠️/❌/⏳/❓, disk row, note or None)."""
+                      now: datetime, next_at: datetime | None = None) -> str:
+        """rows: (icon ✅/⚠️/❌/⏳/❓, disk row, note or None). next_at: the next self-test (sent by agents 1.4.0+)."""
         total = len(rows)
         bad = sum(1 for icon, _, _ in rows if icon != "✅")
         if bad == 0:
-            head = t("selftest_ok", kind=kind_word(kind), total=total)
+            head = t("selftest_ok", kind=kind_word(kind), total=total) + f" · {esc(host)}"
         else:
-            head = t("selftest_issues", kind=kind_word(kind), bad=bad, total=total)
+            head = t("selftest_issues", kind=kind_word(kind), bad=bad, total=total) + f" · {esc(host)}"
         body = []
         for icon, text, note in rows:
             body.append(f"{icon} {esc(text)}")
             if note:
                 body.append(f"   └ {esc(note)}")
-        return (self.late(collected, now) + head + "\n<pre>" + "\n".join(body) + "</pre>\n"
+        tail = self.todo([t("todo_copy") if icon == "❌" else t("todo_watch") if icon == "⚠️" else ""
+                          for icon, _, _ in rows])
+        if next_at:
+            tail += t("selftest_next", when=self.day_hm(next_at)) + "\n"
+        return (self.late(collected, now) + head + "\n<pre>" + "\n".join(body) + "</pre>\n" + tail
                 + self.foot(host, f"{kind}-report", now))
 
     def problems(self, host: str, events: list[Event], collected: datetime, now: datetime) -> str:
         crit = any(e.severity == "critical" for e in events)
         head = t("problems_critical") if crit else t("problems_warning")
         lines = [("🔴 " if e.severity == "critical" else "🟡 ") + esc(e.message) for e in events]
-        return self.late(collected, now) + head + "\n" + "\n".join(lines) + "\n" + self.foot(host, "smart-alert", now)
+        return (self.late(collected, now) + head + f" · {esc(host)}\n" + "\n".join(lines) + "\n"
+                + self.todo(e.todo for e in events) + self.foot(host, "smart-alert", now))
 
     def disk_changes(self, host: str, events: list[Event], collected: datetime, now: datetime) -> str:
         """New, missing or moved disk."""
         lines = [esc(e.message) for e in events]
-        return (self.late(collected, now) + t("disk_changes") + "\n" + "\n".join(lines) + "\n"
-                + self.foot(host, "disks", now))
+        todo = self.todo(t("todo_cable_power") if e.kind == "disk_missing" else "" for e in events)
+        return (self.late(collected, now) + t("disk_changes") + f" · {esc(host)}\n" + "\n".join(lines) + "\n"
+                + todo + self.foot(host, "disks", now))
 
     def smartd(self, host: str, device: str, failtype: str, message: str, collected: datetime, now: datetime) -> str:
-        return (self.late(collected, now) + f"🚨 <b>smartd: {esc(device)}</b> ({esc(failtype)})\n"
-                + esc(message.strip()[:900]) + "\n" + self.foot(host, "smartd", now))
+        key = SMARTD_TODO.get(failtype)
+        todo = t(key) if key else t("todo_smartd", dev=device.split()[0] if device.strip() else "?")
+        return (self.late(collected, now) + f"🚨 <b>smartd: {esc(device)}</b> ({esc(failtype)}) · {esc(host)}\n"
+                + esc(message.strip()[:900]) + "\n" + self.todo([todo]) + self.foot(host, "smartd", now))
 
     def kernel_errors(self, host: str, total: int, by_dev: dict[str, int], sample: list[str],
-                      collected: datetime, now: datetime) -> str:
+                      collected: datetime, now: datetime, quiet: timedelta | None = None) -> str:
+        """quiet: no second kernel message for this PC within this time (said in the message)."""
         devs = ", ".join(f"{esc(k)} ×{v}" for k, v in sorted(by_dev.items(), key=lambda kv: -kv[1])[:8])
-        lines = [t("kernel_errors", total=total)]
+        lines = [t("kernel_errors", total=total) + f" · {esc(host)}"]
         if devs:
             lines.append(devs)
         if sample:
             lines.append("<pre>" + "\n".join(esc(s[:160]) for s in sample[:5]) + "</pre>")
-        return self.late(collected, now) + "\n".join(lines) + "\n" + self.foot(host, "kernel-io", now)
+        todo = t("todo_cable_power") + "; " + t("todo_kernel_log")
+        if quiet:
+            todo += " " + t("kernel_quiet", min=int(quiet.total_seconds() // 60))
+        return (self.late(collected, now) + "\n".join(lines) + "\n" + "👉 " + esc(todo) + "\n"
+                + self.foot(host, "kernel-io", now))
 
     def new_host(self, host: str, info: dict, rows: list[str], now: datetime) -> str:
         bits = [info.get(k) for k in ("os", "board", "cpu") if info.get(k)]

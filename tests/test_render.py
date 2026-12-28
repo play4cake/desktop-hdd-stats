@@ -1,13 +1,14 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from hddstats import texts
+from hddstats import __version__, texts
 from hddstats.analyze import Event
 from hddstats.render import Renderer
 
 NOW = datetime(2026, 12, 21, 1, 17, tzinfo=timezone.utc)      # Monday 01:17 UTC
 R = Renderer("UTC")
 R4 = Renderer("Asia/Dubai")                                   # UTC+4, no DST
+SIGN = f"desktop-hdd-stats {__version__}"                     # the footer starts with the service and its version
 
 
 class RenderTest(unittest.TestCase):
@@ -36,7 +37,7 @@ class RenderTest(unittest.TestCase):
         rows = [("✅", "sda WD10EZEX-00WN4A0   1T 29° 4.4k h", None)] * 6
         t = R.selftest_done("desktop-1", "short", rows, NOW, NOW)
         self.assertTrue(t.startswith("✅ <b>SMART: short self-test — 6/6 passed</b>"))
-        self.assertTrue(t.endswith("<i>desktop-1 · desktop-hdd-stats · short-report · 01:17</i>"))
+        self.assertTrue(t.endswith(f"<i>{SIGN} · desktop-1 · short-report · 01:17</i>"))
         self.assertNotIn("🕓", t)
 
     def test_selftest_done_problems_and_late(self):
@@ -66,7 +67,7 @@ class RenderTest(unittest.TestCase):
 
     def test_test_message_footer(self):
         t = R.test_message(NOW, host="server-1")
-        self.assertTrue(t.endswith("<i>server-1 · desktop-hdd-stats · send-test · 01:17</i>"))
+        self.assertTrue(t.endswith(f"<i>{SIGN} · server-1 · send-test · 01:17</i>"))
 
     def test_russian(self):
         texts.set_lang("ru")

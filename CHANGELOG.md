@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.4.0
+
+The version is visible everywhere, and alerts say what to do. Rebuild the server image and update the agent
+on the PCs (`install.sh --keep-token`); the database schema and the report format (v1) are unchanged, so the server
+and the agents can be updated in any order.
+
+- One version for the project: the server and the agent are both 1.4.0 (the agent was 1.0.0); `tests/test_version.py`
+  checks that they match, so the image does not build otherwise.
+- `--version`: `hdd-agent --version` → `hdd-agent 1.4.0`, `python -m hddstats --version` → `desktop-hdd-stats 1.4.0`
+  (no settings or database needed). `hdd-agent status` starts with the version too.
+- Server log: the first line is `desktop-hdd-stats 1.4.0: starting (reports :8088, /metrics :9888; Telegram: …)`, where
+  Telegram is "straight to the bot", "alerts via the gateway, self-tests straight to the bot", "TG_DRY_RUN (log only)"
+  or "not configured".
+- Agent log: every line starts with `hdd-agent 1.4.0:`; the first line of a run is the command and what it does, the
+  last one is the summary, e.g. `tick: 6 disks (1 asleep, 0 not answering); events: selftest_started; sent 1 to
+  hdd.example.com, spool empty`, or `…; not sent (no connection URLError): 3 in the spool, retry on the next run`.
+- Message footer: `desktop-hdd-stats 1.4.0 · PC · tag · HH:MM` (was `PC · desktop-hdd-stats · tag · HH:MM`). The alert
+  gateway gets `service: "desktop-hdd-stats 1.4.0"`. Footers of messages rendered by 1.3.0 that still wait in the
+  queue are removed for the gateway as well.
+- Messages:
+  - the first line of every alert names the PC (`🚨 SMART: serious disk problem · my-pc`);
+  - a disk in an alert carries the tail of its serial number (`sda WD10EZEX-00WN4A0 SN …AL0005`), so it can be found
+    with `smartctl -i` or on its label; counters show old → new and by how much (`0 → 2 (+2)`);
+  - a `👉` line says what to do (copy the data and run a long self-test, check the cable or port, the power, the
+    cooling, plan a replacement) in SMART, smartd and kernel alerts, for a missing disk and for a failed self-test;
+  - the self-test result says when the next one is due (`next self-test ~Mon 04.01 05:17`, agents 1.4.0+); the kernel
+    alert says when the next one may come.
+- The agent sends `next_at` (the time of the next self-test) with the self-test result. Older servers ignore the field;
+  without it (older agents) the line is simply not shown.
+- Event texts stored in the database changed with the messages (serial tail, `(+N)`): events stored before the upgrade
+  keep their old texts.
+
 ## 1.3.0
 
 Optional alert gateway and a roomier dashboard. Rebuild the server image and import the dashboards again; the agent and

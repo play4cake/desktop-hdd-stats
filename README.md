@@ -66,6 +66,8 @@ Attributes whose meaning differs between vendors (160, 172, 181–183, 200, 202)
 
 <p align="center"><img src="docs/example-en.png" alt="Example messages" width="70%"></p>
 
+An alert names the PC in its first line, shows each disk with the tail of its serial number (`sda WD10EZEX-00WN4A0 SN …AL0005`) and how much a counter grew (`0 → 2 (+2)`), and ends with a 👉 line on what to do: copy the data and run a long self-test, check the cable or the port, the power, the cooling, plan a replacement. The self-test result says when the next one is due. The footer carries the version: `desktop-hdd-stats 1.4.0 · my-pc · smart-alert · 21:40`.
+
 Reports that came late (the PC was offline) are marked "🕓 collected …, delivered late". Messages are in English or Russian (`UI_LANG`). Boots of the PCs are not reported, they are on the dashboard.
 
 <a id="en-how"></a>
@@ -105,7 +107,7 @@ docker compose exec hddstats python -m hddstats send-test
 
 Without the `caddy` profile the service listens on `127.0.0.1:8088`: put your own reverse proxy with TLS in front of it, see [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile). Ports 80 and 443 must be open for the free certificate.
 
-**Ready image.** Each release is also published to the GitHub Container Registry: `ghcr.io/play4cake/desktop-hdd-stats:<version>` (and `:latest`). No login is needed. To skip the build, pull it (`docker pull ghcr.io/play4cake/desktop-hdd-stats:1.2.1` or `podman pull …`) and use that name instead of the locally built `desktop-hdd-stats` image, in `compose.yaml` (`image:`, without `--build`) or in the commands below.
+**Ready image.** Each release is also published to the GitHub Container Registry: `ghcr.io/play4cake/desktop-hdd-stats:<version>` (and `:latest`). No login is needed. To skip the build, pull it (`docker pull ghcr.io/play4cake/desktop-hdd-stats:1.4.0` or `podman pull …`) and use that name instead of the locally built `desktop-hdd-stats` image, in `compose.yaml` (`image:`, without `--build`) or in the commands below.
 
 <a id="en-podman"></a>
 ### 🦭 Or with Podman
@@ -225,7 +227,7 @@ Server (`.env` or `/etc/desktop-hdd-stats.env`):
 | `GRAFANA_ROLE` | `hddstats_grafana` | read-only role that gets SELECT; empty = none |
 | `TG_BOT_TOKEN`, `TG_CHAT_ID` | — | Telegram; empty = no messages |
 | `TG_DRY_RUN` | `0` | `1` = write the messages to the log instead |
-| `TV_URL`, `TV_TOKEN` | — | optional alert gateway (`POST ${TV_URL}/v1/send`, e.g. telegram-visord-notify); alerts go there signed with the PC name, self-test progress always goes straight to the bot |
+| `TV_URL`, `TV_TOKEN` | — | optional alert gateway (`POST ${TV_URL}/v1/send`, e.g. telegram-visord-notify); alerts go there as service `desktop-hdd-stats <version>` signed with the PC name, self-test progress always goes straight to the bot |
 | `TV_FALLBACK_AFTER` | `600` | gateway down longer than this (seconds) → straight to the bot with a note |
 | `UI_LANG` | `en` | `en` or `ru` |
 | `DISPLAY_TZ` | `UTC` | time zone of the times in the messages |
@@ -259,8 +261,12 @@ Server: `python -m hddstats <command>` in the container.
 | `host-list` | PCs, disks, last report |
 | `send-test` | a test message to Telegram (with `TG_DRY_RUN=1` only to the log, and it says so) |
 | `migrate` | make or update the tables (also done at every start) |
+| `version`, `--version` | `desktop-hdd-stats 1.4.0` (needs no settings) |
 
-PC: `sudo hdd-agent <command>`: `status`, `print` (the disks, nothing is sent), `selftest-now`, `flush` (send the queue), `version`.
+The first log line of the server has its version and where the messages go (`docker compose logs hddstats`).
+
+PC: `sudo hdd-agent <command>`: `status`, `print` (the disks, nothing is sent), `selftest-now`, `flush` (send the queue), `version` (`hdd-agent --version` → `hdd-agent 1.4.0`).
+Every line of its log (`journalctl -u hdd-agent`) starts with the version; the last line of a run is the summary: disks, events, how many reports were sent or are still in the spool.
 
 <a id="en-safety"></a>
 ## 🔒 Safety
@@ -325,6 +331,8 @@ More in [SECURITY.md](SECURITY.md), including how to report a vulnerability.
 
 <p align="center"><img src="docs/example-ru.png" alt="Пример сообщений" width="70%"></p>
 
+В первой строке алерта — ПК, у каждого диска — хвост серийного номера (`sda WD10EZEX-00WN4A0 №…AL0005`) и на сколько вырос счётчик (`0 → 2 (+2)`), в конце — строка 👉 «что делать»: скопировать данные и запустить длинный самотест, проверить кабель или порт, питание, охлаждение, готовить замену. В итоге самотеста — когда следующий. В подписи — версия: `desktop-hdd-stats 1.4.0 · my-pc · smart-alert · 21:40`.
+
 Отчёты, пришедшие с опозданием (ПК был без сети), помечаются «🕓 собрано …, доставлено с опозданием». Язык сообщений — английский или русский (`UI_LANG`). О включениях ПК сообщений нет, они на дашборде.
 
 <a id="ru-how"></a>
@@ -352,7 +360,7 @@ docker compose exec hddstats python -m hddstats send-test
 
 Без профиля `caddy` сервис слушает `127.0.0.1:8088`: поставьте перед ним свой обратный прокси с TLS, см. [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile). Для бесплатного сертификата должны быть открыты порты 80 и 443.
 
-**Готовый образ.** Каждый релиз публикуется и в GitHub Container Registry: `ghcr.io/play4cake/desktop-hdd-stats:<версия>` (и `:latest`). Входить в реестр не нужно. Чтобы не собирать образ, скачайте его (`docker pull ghcr.io/play4cake/desktop-hdd-stats:1.2.1` или `podman pull …`) и подставьте это имя вместо собранного локально `desktop-hdd-stats` — в `compose.yaml` (`image:`, без `--build`) или в командах ниже.
+**Готовый образ.** Каждый релиз публикуется и в GitHub Container Registry: `ghcr.io/play4cake/desktop-hdd-stats:<версия>` (и `:latest`). Входить в реестр не нужно. Чтобы не собирать образ, скачайте его (`docker pull ghcr.io/play4cake/desktop-hdd-stats:1.4.0` или `podman pull …`) и подставьте это имя вместо собранного локально `desktop-hdd-stats` — в `compose.yaml` (`image:`, без `--build`) или в командах ниже.
 
 <a id="ru-podman"></a>
 ### 🦭 Или с Podman
@@ -463,9 +471,10 @@ sudo hdd-agent status
 <a id="ru-commands"></a>
 ## 🛠️ Команды
 
-Сервер: `python -m hddstats <команда>` в контейнере — `host-add <имя>` (ключ один раз), `host-rotate <имя>`, `host-disable` / `host-enable <имя>`, `host-list`, `send-test`, `migrate`.
+Сервер: `python -m hddstats <команда>` в контейнере — `host-add <имя>` (ключ один раз), `host-rotate <имя>`, `host-disable` / `host-enable <имя>`, `host-list`, `send-test`, `migrate`, `version` (`--version`). Первая строка журнала сервера — версия и куда уходят сообщения.
 
-ПК: `sudo hdd-agent <команда>` — `status`, `print` (диски, ничего не отправляет), `selftest-now`, `flush` (отправить очередь), `version`.
+ПК: `sudo hdd-agent <команда>` — `status`, `print` (диски, ничего не отправляет), `selftest-now`, `flush` (отправить очередь), `version` (`hdd-agent --version` → `hdd-agent 1.4.0`).
+Каждая строка журнала агента (`journalctl -u hdd-agent`) начинается с версии; последняя строка запуска — итог: диски, события, сколько отчётов ушло на сервер или осталось в очереди.
 
 <a id="ru-safety"></a>
 ## 🔒 Безопасность

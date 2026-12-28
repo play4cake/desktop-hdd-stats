@@ -9,7 +9,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote_plus
 
-from hddstats import texts
+from hddstats import __version__, texts
 from hddstats.telegram import Telegram, TgError
 
 
@@ -40,7 +40,9 @@ class Stub:
         self.srv.server_close()
 
 
-TEXT = "🚨 <b>smartd: /dev/sda</b>\ntext\n<i>desktop-1 · desktop-hdd-stats · smartd · 12:00</i>"
+SIGN = f"desktop-hdd-stats {__version__}"
+TEXT = f"🚨 <b>smartd: /dev/sda</b>\ntext\n<i>{SIGN} · desktop-1 · smartd · 12:00</i>"
+OLD_TEXT = "🚨 <b>smartd: /dev/sda</b>\ntext\n<i>desktop-1 · desktop-hdd-stats · smartd · 12:00</i>"   # before 1.4.0
 
 
 class VisorTest(unittest.TestCase):
@@ -60,8 +62,9 @@ class VisorTest(unittest.TestCase):
         path, auth, raw = self.visor.got[0]
         body = json.loads(raw)
         self.assertEqual((path, auth), ("/v1/send", "Bearer " + "k" * 20))
-        self.assertEqual((body["service"], body["host"], body["level"]), ("desktop-hdd-stats", "desktop-1", "warn"))
-        self.assertNotIn("desktop-hdd-stats · smartd", body["text"])      # our footer removed: the gateway signs
+        # service with the version: the gateway signs "desktop-hdd-stats 1.4.0 · desktop-1"
+        self.assertEqual((body["service"], body["host"], body["level"]), (SIGN, "desktop-1", "warn"))
+        self.assertEqual(body["text"], "🚨 <b>smartd: /dev/sda</b>\ntext")   # our footer removed: the gateway signs
         self.assertAlmostEqual(body["ts"], now.timestamp(), places=3)
         self.assertEqual(self.tg_api.got, [])
 
@@ -74,7 +77,8 @@ class VisorTest(unittest.TestCase):
     def test_rejected_key_goes_direct(self):
         self.visor.code = 401
         self.assertEqual(self.tg().send(TEXT, kind="smartd", host="desktop-1"), 77)
-        self.assertIn(b"desktop-hdd-stats", self.tg_api.got[0][2])        # direct: with our own footer
+        # direct: with our own footer
+        self.assertIn(f"<i>{SIGN} · desktop-1 · smartd · 12:00</i>", unquote_plus(self.tg_api.got[0][2].decode()))
 
     def test_bad_request_permanent(self):
         self.visor.code = 400
@@ -102,6 +106,11 @@ class VisorTest(unittest.TestCase):
         with self.assertRaises(TgError) as e:
             t.send(TEXT, kind="smartd")
         self.assertTrue(e.exception.permanent)
+
+    def test_old_footer_stripped_too(self):
+        # messages rendered before 1.4.0 and still waiting in the database queue lose their footer too
+        self.tg().send(OLD_TEXT, kind="problems", host="desktop-1")
+        self.assertEqual(json.loads(self.visor.got[0][2])["text"], "🚨 <b>smartd: /dev/sda</b>\ntext")
 
     def test_no_visor_unchanged(self):
         t = Telegram("1:a", "-1", api=self.tg_api.url, timeout=5)

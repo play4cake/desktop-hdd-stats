@@ -62,9 +62,10 @@ class AnalyzeTest(unittest.TestCase):
     def test_messages_in_russian(self):
         texts.set_lang("ru")
         ev, _ = compare(self.prev, parse("sda", with_attr(self.base, 197, 2)), TH)
-        self.assertEqual(ev[0].message, "sda WD10EZEX-00WN4A0: ожидающие сектора (197) 0 → 2")
+        self.assertEqual(ev[0].message, "sda WD10EZEX-00WN4A0 №…AL0005: ожидающие сектора (197) 0 → 2 (+2)")
+        self.assertEqual(ev[0].todo, "скопируйте важные данные с диска, затем длинный самотест (smartctl -t long)")
         ev, _ = compare(self.prev, parse("sda", with_temp(self.base, 56)), TH)
-        self.assertEqual(ev[0].message, "sda WD10EZEX-00WN4A0: перегрев 56° (порог 55°)")
+        self.assertEqual(ev[0].message, "sda WD10EZEX-00WN4A0 №…AL0005: перегрев 56° (порог 55°)")
 
     def test_crc_growth_is_warning(self):
         ev, _ = compare(self.prev, parse("sda", with_attr(self.base, 199, 5)), TH)
