@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="81" height="20" viewBox="0 0 81 20" role="img" aria-label="Grafana dashboards">
+  <title>Grafana dashboards</title>
+  <rect width="22" height="20" fill="#231b4a"/>
+  <rect x="22" width="59" height="20" fill="#F46800"/>
+  <rect x="5.5" y="10" width="2.6" height="5" rx="0.6" fill="#ffffff"/><rect x="9.7" y="7" width="2.6" height="8" rx="0.6" fill="#ffffff"/><rect x="13.9" y="4.5" width="2.6" height="10.5" rx="0.6" fill="#ffb84d"/>
+  <text x="51.5" y="14" font-family="DejaVu Sans, Verdana, Noto Sans, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle" textLength="45" lengthAdjust="spacingAndGlyphs">Grafana</text>
+</svg>

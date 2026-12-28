@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="540" viewBox="0 0 980 540">
+  <!-- Terminal: the server side. Output as printed by python -m hddstats 1.4.1 (run, host-add, host-list, /status),
+       made-up data; the key is a placeholder, 203.0.113.50 is a documentation address -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#120f26"/><stop offset="1" stop-color="#1d1740"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2159"/><stop offset="1" stop-color="#231b4a"/>
+    </linearGradient>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+
+  <rect width="980" height="540" rx="16" fill="url(#bg)"/>
+  <rect x="12" y="12" width="956" height="516" rx="12" fill="#0d0b1c" stroke="#3a3170" filter="url(#sh)"/>
+  <path d="M12 24 A12 12 0 0 1 24 12 H956 A12 12 0 0 1 968 24 V46 H12 Z" fill="url(#bar)"/>
+  <circle cx="34" cy="29" r="6" fill="#ff6f7d"/><circle cx="54" cy="29" r="6" fill="#ffb84d"/><circle cx="74" cy="29" r="6" fill="#5ee6a0"/>
+  <text x="490" y="34" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="13" fill="#c8bdf2" text-anchor="middle">server — docker compose: start, add a PC, log, status</text>
+
+  <g font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="13" fill="#e6e1ff" xml:space="preserve">
+    <text x="26" y="74"><tspan fill="#5ee6a0">$</tspan> docker compose --profile caddy up -d --build</text>
+    <text x="26" y="93"><tspan fill="#7cc4ff">[+] Running 3/3</tspan></text>
+    <text x="26" y="112"> <tspan fill="#5ee6a0">✔</tspan> Container hddstats-postgres  <tspan fill="#5ee6a0">Healthy</tspan></text>
+    <text x="26" y="131"> <tspan fill="#5ee6a0">✔</tspan> Container hddstats           <tspan fill="#5ee6a0">Started</tspan></text>
+    <text x="26" y="150"> <tspan fill="#5ee6a0">✔</tspan> Container hddstats-caddy     <tspan fill="#5ee6a0">Started</tspan></text>
+    <text x="26" y="179"><tspan fill="#5ee6a0">$</tspan> docker compose exec hddstats python -m hddstats host-add workstation</text>
+    <text x="26" y="198"><tspan fill="#ffe08a">k3Xq9vEXAMPLE-dT0vLw2nRbY7sP4mZc8hJf1aGu6eN</tspan></text>
+    <text x="26" y="227"><tspan fill="#5ee6a0">$</tspan> docker compose logs hddstats</text>
+    <text x="26" y="246"><tspan fill="#7cc4ff">hddstats  |</tspan> INFO desktop-hdd-stats 1.4.1: starting (reports :8088, /metrics :9888; Telegram: straight to the bot)</text>
+    <text x="26" y="265"><tspan fill="#7cc4ff">hddstats  |</tspan> INFO listening on 0.0.0.0:8088 (ingest)</text>
+    <text x="26" y="284"><tspan fill="#7cc4ff">hddstats  |</tspan> INFO listening on 0.0.0.0:9888 (status)</text>
+    <text x="26" y="303"><tspan fill="#7cc4ff">hddstats  |</tspan> INFO ingest: desktop tick disks=3 events=0 messages=0</text>
+    <text x="26" y="322"><tspan fill="#7cc4ff">hddstats  |</tspan> INFO ingest: workstation tick disks=4 events=0 messages=1</text>
+    <text x="26" y="341"><tspan fill="#7cc4ff">hddstats  |</tspan> INFO ingest: nas tick disks=4 events=3 <tspan fill="#ffb84d">messages=1</tspan></text>
+    <text x="26" y="360"><tspan fill="#7cc4ff">hddstats  |</tspan> <tspan fill="#ffb84d">WARNING ingest: invalid key from 203.0.113.50</tspan></text>
+    <text x="26" y="389"><tspan fill="#5ee6a0">$</tspan> docker compose exec hddstats python -m hddstats host-list</text>
+    <text x="26" y="408">desktop                  <tspan fill="#5ee6a0">on </tspan>  disks=3  agent=1.4.1  last report=2026-12-28 21:40:07.512304+00:00</text>
+    <text x="26" y="427">nas                      <tspan fill="#5ee6a0">on </tspan>  disks=4  agent=1.4.1  last report=2026-12-28 21:41:55.084517+00:00</text>
+    <text x="26" y="446">workstation              <tspan fill="#5ee6a0">on </tspan>  disks=4  agent=1.4.1  last report=2026-12-28 21:40:31.770219+00:00</text>
+    <text x="26" y="475"><tspan fill="#5ee6a0">$</tspan> curl -s http://127.0.0.1:9888/status</text>
+    <text x="26" y="494">{<tspan fill="#7cc4ff">"ok"</tspan>: <tspan fill="#5ee6a0">true</tspan>, "version": "1.4.1", "db": true, "worker_beat_s": 4, "uptime_s": 5412, "telegram": true,</text>
+    <text x="26" y="513">"telegram_dry_run": false, "counters": {"ok": 96, "duplicate": 2, "auth": 1}}</text>
+  </g>
+  <g font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12.5" font-style="italic" fill="#a99be0">
+    <text x="944" y="198" text-anchor="end">← the key of the PC, shown once: pass it to install.sh on stdin</text>
+  </g>
+</svg>

@@ -1,17 +1,17 @@
 <p align="center"><img src="docs/banner.png" alt="desktop-hdd-stats" width="100%"></p>
 
-<p align="center"><a href="#english">🇬🇧 English</a> · <a href="#russian">🇷🇺 Русский</a></p>
-
 <p align="center">
-  <img src="https://img.shields.io/badge/SMART-smartctl-4C566A" alt="SMART">
-  <img src="https://img.shields.io/badge/Telegram-messages-26A5E4?logo=telegram&logoColor=white" alt="Telegram">
-  <img src="https://img.shields.io/badge/PostgreSQL-history-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL">
-  <img src="https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white" alt="Prometheus">
-  <img src="https://img.shields.io/badge/Grafana-dashboard-F46800?logo=grafana&logoColor=white" alt="Grafana">
-  <img src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white" alt="Docker">
-  <img src="https://img.shields.io/badge/Podman-ready-892CA0?logo=podman&logoColor=white" alt="Podman">
-  <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT">
+  <a href="https://github.com/play4cake/desktop-hdd-stats/releases"><img src="https://img.shields.io/github/v/release/play4cake/desktop-hdd-stats?style=flat-square&amp;color=7cc4ff&amp;labelColor=231b4a" alt="Release"></a>
+  <a href="https://github.com/play4cake/desktop-hdd-stats/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/play4cake/desktop-hdd-stats/ci.yml?branch=main&amp;label=CI&amp;style=flat-square&amp;labelColor=231b4a" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/play4cake/desktop-hdd-stats?style=flat-square&amp;color=a99be0&amp;labelColor=231b4a" alt="License: MIT"></a>
+  <img src="docs/badges/smartctl.svg" alt="SMART via smartctl">
+  <img src="docs/badges/postgresql.svg" alt="PostgreSQL">
+  <img src="docs/badges/grafana.svg" alt="Grafana">
+  <img src="docs/badges/telegram-alerts.svg" alt="Telegram alerts">
+  <a href="https://github.com/play4cake/desktop-hdd-stats/pkgs/container/desktop-hdd-stats"><img src="docs/badges/container-image.svg" alt="Container image: Docker, Podman"></a>
 </p>
+
+<p align="center"><a href="#english">🇬🇧 English</a> · <a href="#russian">🇷🇺 Русский</a></p>
 
 <a id="contents"></a>
 
@@ -70,8 +70,14 @@ An alert names the PC in its first line, shows each disk with the tail of its se
 
 Reports that came late (the PC was offline) are marked "🕓 collected …, delivered late". Messages are in English or Russian (`UI_LANG`). Boots of the PCs are not reported, they are on the dashboard.
 
+<p align="center"><img src="docs/alerts-chat-en.png" alt="A Telegram chat with alerts: serious disk problem, kernel I/O errors, a disk missing and back" width="80%"><br><sub>A chat with the bot: growing bad sectors (critical), disk I/O errors in the kernel log, a disk that went missing and came back.</sub></p>
+
 <a id="en-how"></a>
 ## 🧭 How it works
+
+<p align="center"><img src="docs/architecture.png" alt="How it works: agent on each PC, spool, reverse proxy, service, PostgreSQL, Telegram, Prometheus and Grafana" width="100%"></p>
+
+The same as text:
 
 ```
 PC: hdd-agent (systemd timer, root)               smartd (-a -C 197+ -U 198+ -R 5!)
@@ -106,6 +112,8 @@ docker compose exec hddstats python -m hddstats send-test
 ```
 
 Without the `caddy` profile the service listens on `127.0.0.1:8088`: put your own reverse proxy with TLS in front of it, see [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile). Ports 80 and 443 must be open for the free certificate.
+
+<p align="center"><img src="docs/terminal-server.png" alt="Terminal: docker compose up, host-add, the server log, host-list and /status" width="90%"><br><sub>Server side: start, a key for a new PC, the log (version and where messages go in the first line), the list of PCs, <code>/status</code>.</sub></p>
 
 **Ready image.** Each release is also published to the GitHub Container Registry: `ghcr.io/play4cake/desktop-hdd-stats:<version>` (and `:latest`). No login is needed. To skip the build, pull it (`docker pull ghcr.io/play4cake/desktop-hdd-stats:1.4.1` or `podman pull …`) and use that name instead of the locally built `desktop-hdd-stats` image, in `compose.yaml` (`image:`, without `--build`) or in the commands below.
 
@@ -201,6 +209,8 @@ sudo systemctl start hdd-agent.service       # the first report now, not in 10 m
 sudo hdd-agent status
 ```
 
+<p align="center"><img src="docs/terminal-agent.svg" alt="Animated terminal: install the agent, first report, disk table, spool after a network outage, flush" width="90%"><br><sub>On the PC: install, the first report, <code>hdd-agent print</code>, then <code>status</code> with reports waiting in the spool after an outage and <code>flush</code>. A still frame: <a href="docs/terminal-agent.png">terminal-agent.png</a>.</sub></p>
+
 The installer puts `smartmontools` in place if it is missing, the agent into `/usr/local/sbin/hdd-agent`, the settings into `/etc/hdd-agent.env` (root, 600) and a timer: 2 minutes after boot, then every 10 minutes. On Debian and Ubuntu it also connects `smartd` (one `DEVICESCAN` line, the old file is saved in `/var/lib/hdd-agent/smartd.conf.orig`). The key goes through stdin, so it is not in the list of processes or in the shell history.
 
 <a id="en-grafana"></a>
@@ -217,6 +227,10 @@ The installer puts `smartmontools` in place if it is missing, the agent into `/u
 3. Import [dashboards/desktop-hdd-en.json](dashboards/desktop-hdd-en.json) (or `-ru.json`), then choose the two data sources and your time zone at the top of the dashboard.
 
 On the dashboard: state of the service; what the problems of the last 7 days are, with details and what to do; PCs with hardware, hours per day and sessions; every disk with its SMART values in colour; temperature, bad sectors, CRC errors and writes over time; self-tests and the logs of the disks; events; Telegram messages.
+
+<p align="center"><img src="docs/dashboard-overview.png" alt="Grafana dashboard: service state, disk totals, the problems table and disk temperature over 7 days" width="100%"><br><sub>Top of the dashboard: the service, totals, what the problems are and what to do, temperature history (gaps = the PC was off).</sub></p>
+
+<p align="center"><img src="docs/dashboard-disks.png" alt="Grafana dashboard: table of all disks with SMART values in colour, temperature now and bad sectors over time" width="100%"><br><sub>Disks: last SMART state of every disk, temperature now, bad sectors 5 + 197 + 198 over time. Illustrations with made-up data.</sub></p>
 
 <a id="en-settings"></a>
 ## ⚙️ Settings
@@ -337,10 +351,14 @@ More in [SECURITY.md](SECURITY.md), including how to report a vulnerability.
 
 Отчёты, пришедшие с опозданием (ПК был без сети), помечаются «🕓 собрано …, доставлено с опозданием». Язык сообщений — английский или русский (`UI_LANG`). О включениях ПК сообщений нет, они на дашборде.
 
+<p align="center"><img src="docs/alerts-chat-ru.png" alt="Чат Telegram с алертами: серьёзная проблема с диском, ошибки ввода-вывода в ядре, диск пропал и вернулся" width="80%"><br><sub>Чат с ботом: растут плохие сектора (критично), ошибки ввода-вывода в журнале ядра, диск пропал и вернулся.</sub></p>
+
 <a id="ru-how"></a>
 ## 🧭 Как устроено
 
-Схема — [в английской части](#en-how). Коротко:
+<p align="center"><img src="docs/architecture.png" alt="Как устроено: агент на каждом ПК, очередь, обратный прокси, сервис, PostgreSQL, Telegram, Prometheus и Grafana" width="100%"></p>
+
+Подписи на схеме — по-английски, текстом она есть [в английской части](#en-how). Коротко:
 
 - ПК → очередь на диске → `POST https://hdd.example.com/api/v1/report` → обратный прокси с TLS (есть пример для Caddy: открыт только приём, остальное 404) → сервис `:8088` → PostgreSQL, Telegram (очередь с повторами), `/metrics` на `:9888` → Prometheus → Grafana.
 - Самотест короткий (около 2 минут, диск продолжает работать), раз в 7 дней, через 2 минуты после включения. NVMe по умолчанию пропускаются: многие из них не завершают самотест, пока ПК занят. SMART у них всё равно читается.
@@ -361,6 +379,8 @@ docker compose exec hddstats python -m hddstats send-test
 ```
 
 Без профиля `caddy` сервис слушает `127.0.0.1:8088`: поставьте перед ним свой обратный прокси с TLS, см. [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile). Для бесплатного сертификата должны быть открыты порты 80 и 443.
+
+<p align="center"><img src="docs/terminal-server.png" alt="Терминал: docker compose up, host-add, журнал сервера, host-list и /status" width="90%"><br><sub>Сервер: запуск, ключ для нового ПК, журнал (в первой строке — версия и куда уходят сообщения), список ПК, <code>/status</code>.</sub></p>
 
 **Готовый образ.** Каждый релиз публикуется и в GitHub Container Registry: `ghcr.io/play4cake/desktop-hdd-stats:<версия>` (и `:latest`). Входить в реестр не нужно. Чтобы не собирать образ, скачайте его (`docker pull ghcr.io/play4cake/desktop-hdd-stats:1.4.1` или `podman pull …`) и подставьте это имя вместо собранного локально `desktop-hdd-stats` — в `compose.yaml` (`image:`, без `--build`) или в командах ниже.
 
@@ -456,6 +476,8 @@ sudo systemctl start hdd-agent.service       # первый отчёт сейч�
 sudo hdd-agent status
 ```
 
+<p align="center"><img src="docs/terminal-agent.svg" alt="Анимированный терминал: установка агента, первый отчёт, таблица дисков, очередь после обрыва сети, flush" width="90%"><br><sub>На ПК: установка, первый отчёт, <code>hdd-agent print</code>, затем <code>status</code> с отчётами в очереди после обрыва сети и <code>flush</code>. Статичный кадр: <a href="docs/terminal-agent.png">terminal-agent.png</a>.</sub></p>
+
 Установщик ставит `smartmontools`, если их нет, агент в `/usr/local/sbin/hdd-agent`, настройки в `/etc/hdd-agent.env` (root, 600) и таймер: через 2 минуты после включения, потом каждые 10 минут. На Debian и Ubuntu подключает и `smartd` (одна строка `DEVICESCAN`, прежний файл сохраняется в `/var/lib/hdd-agent/smartd.conf.orig`). Ключ идёт через stdin — его не видно в списке процессов и в истории оболочки.
 
 <a id="ru-grafana"></a>
@@ -466,6 +488,10 @@ sudo hdd-agent status
 3. Импортируйте [dashboards/desktop-hdd-ru.json](dashboards/desktop-hdd-ru.json) и выберите вверху два источника данных и свой часовой пояс.
 
 На дашборде: состояние сервиса; что за проблемы были за 7 дней, с подробностями и подсказкой, что делать; ПК с железом, временем работы по дням и сеансами; все диски со значениями SMART в цвете; температура, плохие сектора, CRC-ошибки и запись на графиках; самотесты и журналы самих дисков; события; сообщения Telegram.
+
+<p align="center"><img src="docs/dashboard-overview.png" alt="Дашборд Grafana: состояние сервиса, итоги по дискам, таблица проблем и температура дисков за 7 дней" width="100%"><br><sub>Верх дашборда: сервис, итоги, что за проблемы и что делать, история температуры (разрыв — ПК был выключен).</sub></p>
+
+<p align="center"><img src="docs/dashboard-disks.png" alt="Дашборд Grafana: таблица всех дисков со значениями SMART в цвете, температура сейчас и плохие сектора на графике" width="100%"><br><sub>Диски: последнее состояние SMART каждого диска, температура сейчас, плохие сектора 5 + 197 + 198 на графике. Иллюстрации с вымышленными данными, подписи — как в английском дашборде.</sub></p>
 
 <a id="ru-settings"></a>
 ## ⚙️ Настройки

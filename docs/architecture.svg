@@ -1,0 +1,239 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="810" viewBox="0 0 1280 810">
+  <!-- How it works: agent on every PC -> reverse proxy -> service -> PostgreSQL / Telegram / Prometheus -> Grafana.
+       Intervals and limits are the defaults from README.md -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#120f26"/><stop offset="0.6" stop-color="#1a1538"/><stop offset="1" stop-color="#241d4d"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2157"/><stop offset="1" stop-color="#211a47"/>
+    </linearGradient>
+    <linearGradient id="blk" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#30276a"/><stop offset="1" stop-color="#2a2159"/>
+    </linearGradient>
+    <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#23406a"/><stop offset="1" stop-color="#1c2550"/>
+    </linearGradient>
+    <linearGradient id="spool" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4a3a2a"/><stop offset="1" stop-color="#33284f"/>
+    </linearGradient>
+    <linearGradient id="hdr" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4aa8ff"/><stop offset="1" stop-color="#9a5be0"/>
+    </linearGradient>
+    <pattern id="dots" width="40" height="40" patternUnits="userSpaceOnUse">
+      <circle cx="20" cy="20" r="1.2" fill="#b9a8ff" opacity="0.12"/>
+    </pattern>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+    <marker id="aB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#7cc4ff"/></marker>
+    <marker id="aO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#ffb84d"/></marker>
+    <marker id="aG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#5ee6a0"/></marker>
+    <marker id="aP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#c49bff"/></marker>
+    <marker id="aT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#26A5E4"/></marker>
+  </defs>
+
+  <rect width="1280" height="810" rx="16" fill="url(#bg)"/>
+  <rect width="1280" height="810" rx="16" fill="url(#dots)"/>
+
+  <g font-family="DejaVu Sans, Noto Sans, sans-serif" fill="#f1eeff">
+    <text x="40" y="48" font-size="26" font-weight="bold" fill="#ffffff">How desktop-hdd-stats works</text>
+    <rect x="40" y="58" width="120" height="3" rx="1.5" fill="url(#hdr)"/>
+    <text x="40" y="84" font-size="14" fill="#a99be0">one agent per PC → one small service → Telegram, PostgreSQL, Prometheus and Grafana · times are the defaults</text>
+
+    <!-- ===== A: PC ===== -->
+    <rect x="42" y="112" width="370" height="540" rx="14" fill="#211a47" opacity="0.45"/>
+    <rect x="36" y="106" width="370" height="540" rx="14" fill="#241d4d" opacity="0.7"/>
+    <rect x="30" y="100" width="370" height="540" rx="14" fill="url(#card)" stroke="#4aa8ff" stroke-opacity="0.55" filter="url(#sh)"/>
+    <rect x="46" y="118" width="28" height="20" rx="3" fill="none" stroke="#7cc4ff" stroke-width="2"/>
+    <path d="M54 143 H66 M60 138 V143" stroke="#7cc4ff" stroke-width="2"/>
+    <text x="84" y="132" font-size="18" font-weight="bold" fill="#ffffff">Each Linux PC</text>
+    <text x="84" y="152" font-size="12.5" fill="#a99be0">hdd-agent · root · Python stdlib only</text>
+
+    <g filter="url(#sh)">
+      <rect x="50" y="170" width="330" height="56" rx="10" fill="url(#blk)" stroke="#3a3170"/>
+      <rect x="50" y="238" width="330" height="74" rx="10" fill="url(#blk)" stroke="#3a3170"/>
+      <rect x="50" y="324" width="330" height="56" rx="10" fill="url(#blk)" stroke="#3a3170"/>
+      <rect x="50" y="392" width="330" height="56" rx="10" fill="url(#blk)" stroke="#3a3170"/>
+      <rect x="50" y="460" width="330" height="56" rx="10" fill="url(#blk)" stroke="#3a3170"/>
+      <rect x="50" y="548" width="330" height="74" rx="10" fill="url(#spool)" stroke="#ffb84d" stroke-opacity="0.7"/>
+    </g>
+    <g font-size="16" text-anchor="middle" font-family="Noto Color Emoji, sans-serif">
+      <circle cx="72" cy="198" r="15" fill="#7cc4ff" fill-opacity="0.18"/><text x="72" y="204">⏱️</text>
+      <circle cx="72" cy="275" r="15" fill="#5ee6a0" fill-opacity="0.18"/><text x="72" y="281">💽</text>
+      <circle cx="72" cy="352" r="15" fill="#5ee6a0" fill-opacity="0.18"/><text x="72" y="358">🧪</text>
+      <circle cx="72" cy="420" r="15" fill="#ff6f7d" fill-opacity="0.18"/><text x="72" y="426">🚨</text>
+      <circle cx="72" cy="488" r="15" fill="#ffb84d" fill-opacity="0.18"/><text x="72" y="494">🐧</text>
+      <circle cx="72" cy="585" r="15" fill="#ffb84d" fill-opacity="0.22"/><text x="72" y="591">📦</text>
+    </g>
+    <g font-size="14.5" font-weight="bold" fill="#ffffff">
+      <text x="96" y="194">systemd timer</text>
+      <text x="96" y="262">hdd-agent tick</text>
+      <text x="96" y="348">short self-test</text>
+      <text x="96" y="416">smartd hook</text>
+      <text x="96" y="484">kernel log</text>
+      <text x="96" y="572">spool on disk</text>
+    </g>
+    <g font-size="12.5" fill="#c8bdf2">
+      <text x="96" y="213">2 min after boot, then every <tspan fill="#7cc4ff" font-weight="bold">10 min</tspan></text>
+      <text x="96" y="281" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="12" fill="#d9d2ff">smartctl --json -x -n standby</text>
+      <text x="96" y="299">sleeping disks are never woken</text>
+      <text x="96" y="367">every <tspan fill="#7cc4ff" font-weight="bold">7 days</tspan>, NVMe skipped by default</text>
+      <text x="96" y="435">run.d → smartd-event, <tspan fill="#ff6f7d" font-weight="bold">right away</tspan></text>
+      <text x="96" y="503">disk I/O errors: ata, nvme, EXT4</text>
+      <text x="96" y="591" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="12" fill="#ffe08a">/var/spool/hdd-agent</text>
+      <text x="96" y="609">up to 3000 reports ≈ <tspan fill="#ffb84d" font-weight="bold">3 weeks</tspan> offline</text>
+    </g>
+    <!-- timer -> tick; tick, self-test, smartd, kernel -> report -> spool -->
+    <path d="M215 227 V236" stroke="#7cc4ff" stroke-width="2" marker-end="url(#aB)"/>
+    <path d="M384 242 H390 V512 H384" fill="none" stroke="#7cc4ff" stroke-width="1.6" stroke-opacity="0.8"/>
+    <path d="M390 377 H396" stroke="#7cc4ff" stroke-width="1.6" stroke-opacity="0.8"/>
+    <path d="M215 517 V546" stroke="#7cc4ff" stroke-width="2" marker-end="url(#aB)"/>
+    <text x="226" y="537" font-size="11.5" fill="#a99be0">report: gzip JSON</text>
+
+    <!-- ===== spool -> proxy ===== -->
+    <path d="M380 585 H420 V330 H438" fill="none" stroke="#7cc4ff" stroke-width="2.4" marker-end="url(#aB)"/>
+    <circle cx="420" cy="455" r="11" fill="#7cc4ff"/><text x="420" y="459.5" font-size="12" font-weight="bold" fill="#120f26" text-anchor="middle">1</text>
+    <g text-anchor="middle" font-size="12">
+      <text x="530" y="448" font-size="12.5" font-weight="bold" fill="#7cc4ff">every 10 min</text>
+      <text x="530" y="467" fill="#c8bdf2">HTTPS POST · gzip</text>
+      <text x="530" y="485" fill="#c8bdf2">Bearer key of the PC</text>
+      <text x="530" y="503" fill="#c8bdf2">waits while offline</text>
+    </g>
+
+    <!-- ===== B: reverse proxy ===== -->
+    <rect x="440" y="250" width="180" height="160" rx="12" fill="url(#card)" stroke="#7cc4ff" stroke-opacity="0.7" filter="url(#sh)"/>
+    <circle cx="530" cy="283" r="18" fill="#7cc4ff" fill-opacity="0.18"/>
+    <text x="530" y="289" font-size="17" text-anchor="middle" font-family="Noto Color Emoji, sans-serif">🔒</text>
+    <g text-anchor="middle">
+      <text x="530" y="324" font-size="15" font-weight="bold" fill="#ffffff">Reverse proxy</text>
+      <text x="530" y="343" font-size="12.5" fill="#c8bdf2">Caddy example · TLS</text>
+      <text x="530" y="364" font-size="11" fill="#5ee6a0" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace">POST /api/v1/report</text>
+      <text x="530" y="385" font-size="12" fill="#ff9aa5">anything else → 404</text>
+    </g>
+
+    <!-- ===== proxy -> service ===== -->
+    <path d="M620 300 H640 V200 H658" fill="none" stroke="#7cc4ff" stroke-width="2.4" marker-end="url(#aB)"/>
+    <circle cx="640" cy="250" r="11" fill="#7cc4ff"/><text x="640" y="254.5" font-size="12" font-weight="bold" fill="#120f26" text-anchor="middle">2</text>
+
+    <!-- ===== C: service ===== -->
+    <rect x="660" y="100" width="320" height="390" rx="14" fill="url(#card)" stroke="#9a5be0" stroke-opacity="0.8" filter="url(#sh)"/>
+    <rect x="676" y="116" width="24" height="24" rx="5" fill="url(#hdr)"/>
+    <path d="M682 124 H694 M682 129 H694 M682 134 H694" stroke="#ffffff" stroke-width="1.8"/>
+    <text x="710" y="132" font-size="18" font-weight="bold" fill="#ffffff">desktop-hdd-stats</text>
+    <text x="710" y="152" font-size="12.5" fill="#a99be0">container · nobody · read-only</text>
+    <g filter="url(#sh)">
+      <rect x="676" y="168" width="288" height="74" rx="10" fill="url(#blk)" stroke="#3a3170"/>
+      <rect x="676" y="250" width="288" height="74" rx="10" fill="url(#blk)" stroke="#3a3170"/>
+      <rect x="676" y="332" width="288" height="74" rx="10" fill="url(#blk)" stroke="#3a3170"/>
+      <rect x="676" y="414" width="288" height="60" rx="10" fill="url(#blk)" stroke="#3a3170"/>
+    </g>
+    <g font-size="16" text-anchor="middle" font-family="Noto Color Emoji, sans-serif">
+      <circle cx="698" cy="205" r="15" fill="#7cc4ff" fill-opacity="0.18"/><text x="698" y="211">🔑</text>
+      <circle cx="698" cy="287" r="15" fill="#ff6f7d" fill-opacity="0.18"/><text x="698" y="293">🧠</text>
+      <circle cx="698" cy="369" r="15" fill="#ffb84d" fill-opacity="0.18"/><text x="698" y="375">📨</text>
+      <circle cx="698" cy="444" r="15" fill="#c49bff" fill-opacity="0.18"/><text x="698" y="450">📈</text>
+    </g>
+    <g font-size="14.5" font-weight="bold" fill="#ffffff">
+      <text x="722" y="192">ingest :8088</text>
+      <text x="722" y="274">SMART rules</text>
+      <text x="722" y="356">Telegram outbox</text>
+      <text x="722" y="438">status :9888</text>
+    </g>
+    <g font-size="12.5" fill="#c8bdf2">
+      <text x="722" y="211">key checked as SHA-256 only</text>
+      <text x="722" y="229">2 MB max · repeats counted once</text>
+      <text x="722" y="293">5 · 197 · 198 · 199 · 187 · NVMe</text>
+      <text x="722" y="311">hot ≥ 55 °C · wear 80/90/100 %</text>
+      <text x="722" y="375">queue with retries</text>
+      <text x="722" y="393">English or Russian (UI_LANG)</text>
+      <text x="722" y="457" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="11.5">/health /status /metrics</text>
+    </g>
+
+    <!-- ===== service -> PostgreSQL ===== -->
+    <path d="M820 490 V536" stroke="#5ee6a0" stroke-width="2.4" marker-end="url(#aG)"/>
+    <circle cx="798" cy="513" r="11" fill="#5ee6a0"/><text x="798" y="517.5" font-size="12" font-weight="bold" fill="#120f26" text-anchor="middle">3</text>
+    <text x="832" y="517" font-size="11.5" fill="#a99be0">history, events, queue</text>
+
+    <!-- ===== PostgreSQL ===== -->
+    <g filter="url(#sh)">
+      <path d="M680 556 V700 A140 16 0 0 0 960 700 V556 Z" fill="url(#pg)" stroke="#5ee6a0" stroke-opacity="0.7"/>
+      <ellipse cx="820" cy="556" rx="140" ry="16" fill="#2c5080" stroke="#5ee6a0" stroke-opacity="0.7"/>
+    </g>
+    <g text-anchor="middle">
+      <text x="820" y="602" font-size="17" font-weight="bold" fill="#ffffff"><tspan font-family="Noto Color Emoji, sans-serif">🐘</tspan> PostgreSQL</text>
+      <text x="820" y="626" font-size="12.5" fill="#c8bdf2">PCs · boots · disks · values</text>
+      <text x="820" y="645" font-size="12.5" fill="#c8bdf2">self-tests · events · Telegram queue</text>
+      <text x="820" y="664" font-size="12.5" fill="#c8bdf2">chart points <tspan fill="#5ee6a0" font-weight="bold">730 d</tspan> · raw outputs <tspan fill="#5ee6a0" font-weight="bold">90 d</tspan></text>
+      <text x="820" y="684" font-size="11.5" fill="#a99be0">events, self-tests, boots: forever</text>
+    </g>
+
+    <!-- ===== service -> gateway / Telegram ===== -->
+    <path d="M980 352 H1010 V153 H1038" fill="none" stroke="#ffb84d" stroke-width="2.4" marker-end="url(#aO)"/>
+    <circle cx="1010" cy="300" r="11" fill="#ffb84d"/><text x="1010" y="304.5" font-size="12" font-weight="bold" fill="#120f26" text-anchor="middle">4</text>
+    <text x="1001" y="230" font-size="11.5" fill="#ffb84d" text-anchor="middle" transform="rotate(-90 1001 230)">alerts</text>
+    <path d="M980 384 H1038" stroke="#26A5E4" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#aT)"/>
+    <text x="1010" y="400" font-size="10.5" fill="#7fcff2" text-anchor="middle">direct</text>
+
+    <!-- ===== D: gateway ===== -->
+    <rect x="1040" y="100" width="220" height="106" rx="12" fill="url(#card)" stroke="#ffb84d" stroke-width="1.6" stroke-dasharray="7 5" filter="url(#sh)"/>
+    <circle cx="1064" cy="128" r="14" fill="#ffb84d" fill-opacity="0.2"/>
+    <text x="1064" y="134" font-size="15" text-anchor="middle" font-family="Noto Color Emoji, sans-serif">🔀</text>
+    <text x="1086" y="133" font-size="15" font-weight="bold" fill="#ffffff">Alert gateway</text>
+    <text x="1056" y="158" font-size="12" fill="#c8bdf2">optional: TV_URL, TV_TOKEN</text>
+    <text x="1056" y="177" font-size="11" fill="#ffe08a" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace">e.g. telegram-visord-notify</text>
+    <text x="1056" y="195" font-size="12" fill="#c8bdf2">down 10 min → bot directly</text>
+    <path d="M1150 206 V244" stroke="#ffb84d" stroke-width="2.4" marker-end="url(#aO)"/>
+
+    <!-- ===== D: Telegram ===== -->
+    <rect x="1040" y="246" width="220" height="186" rx="12" fill="url(#card)" stroke="#26A5E4" stroke-width="1.6" filter="url(#sh)"/>
+    <circle cx="1064" cy="276" r="16" fill="#26A5E4"/>
+    <path d="M1056 276 L1072 269 L1068 284 L1064 279 Z" fill="#ffffff"/>
+    <text x="1088" y="282" font-size="16" font-weight="bold" fill="#ffffff">Telegram</text>
+    <text x="1088" y="300" font-size="12" fill="#a99be0">bot → your chat</text>
+    <g font-size="12">
+      <rect x="1054" y="312" width="192" height="30" rx="9" fill="#171233" stroke="#ff6f7d" stroke-opacity="0.6"/>
+      <text x="1064" y="332" fill="#f1eeff"><tspan font-family="Noto Color Emoji, sans-serif">🚨</tspan> SMART: serious problem</text>
+      <rect x="1054" y="348" width="192" height="30" rx="9" fill="#171233" stroke="#ffb84d" stroke-opacity="0.6"/>
+      <text x="1064" y="368" fill="#f1eeff"><tspan font-family="Noto Color Emoji, sans-serif">⚠️</tspan> SMART: disk warnings</text>
+      <rect x="1054" y="384" width="192" height="30" rx="9" fill="#171233" stroke="#5ee6a0" stroke-opacity="0.6"/>
+      <text x="1064" y="404" fill="#f1eeff"><tspan font-family="Noto Color Emoji, sans-serif">✅</tspan> self-test — 4/4 passed</text>
+    </g>
+
+    <!-- ===== service -> Prometheus -> Grafana ===== -->
+    <path d="M980 452 H1150 V514" fill="none" stroke="#c49bff" stroke-width="2.4" marker-end="url(#aP)"/>
+    <circle cx="1100" cy="452" r="11" fill="#c49bff"/><text x="1100" y="456.5" font-size="12" font-weight="bold" fill="#120f26" text-anchor="middle">5</text>
+    <text x="1010" y="474" font-size="11.5" fill="#a99be0">scrape :9888/metrics</text>
+
+    <rect x="1040" y="516" width="220" height="74" rx="12" fill="url(#card)" stroke="#E6522C" stroke-opacity="0.8" filter="url(#sh)"/>
+    <circle cx="1064" cy="553" r="15" fill="#E6522C" fill-opacity="0.25"/>
+    <text x="1064" y="559" font-size="15" text-anchor="middle" font-family="Noto Color Emoji, sans-serif">🔥</text>
+    <text x="1088" y="546" font-size="15" font-weight="bold" fill="#ffffff">Prometheus</text>
+    <text x="1088" y="565" font-size="11" fill="#ffe08a" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace">smartctl_device_*</text>
+    <text x="1088" y="582" font-size="11.5" fill="#c8bdf2">label host = the PC</text>
+    <path d="M1150 590 V626" stroke="#c49bff" stroke-width="2.4" marker-end="url(#aP)"/>
+
+    <rect x="1040" y="628" width="220" height="132" rx="12" fill="url(#card)" stroke="#F46800" stroke-opacity="0.8" filter="url(#sh)"/>
+    <circle cx="1064" cy="656" r="15" fill="#F46800" fill-opacity="0.25"/>
+    <text x="1064" y="662" font-size="15" text-anchor="middle" font-family="Noto Color Emoji, sans-serif">📊</text>
+    <text x="1088" y="662" font-size="15" font-weight="bold" fill="#ffffff">Grafana</text>
+    <text x="1056" y="690" font-size="11" fill="#ffe08a" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace">desktop-hdd-en/-ru.json</text>
+    <g>
+      <rect x="1056" y="702" width="188" height="46" rx="6" fill="#171233"/>
+      <path d="M1062 738 L1080 730 L1098 734 L1116 722 L1134 726 L1152 716 L1170 720 L1188 712 L1206 718 L1224 708 L1238 712" fill="none" stroke="#5ee6a0" stroke-width="2"/>
+      <path d="M1062 742 L1080 740 L1098 741 L1116 737 L1134 738 L1152 735 L1170 736 L1188 733 L1206 734 L1224 730 L1238 731" fill="none" stroke="#ffb84d" stroke-width="2"/>
+      <rect x="1214" y="706" width="24" height="10" rx="2" fill="#ff6f7d" fill-opacity="0.85"/>
+    </g>
+    <path d="M962 690 H1038" stroke="#5ee6a0" stroke-width="2" marker-end="url(#aG)"/>
+    <text x="1000" y="682" font-size="10.5" fill="#a99be0" text-anchor="middle">read-only</text>
+
+    <!-- ===== legend ===== -->
+    <g font-size="12.5" fill="#c8bdf2">
+      <path d="M40 782 H76" stroke="#7cc4ff" stroke-width="2.4" marker-end="url(#aB)"/>
+      <text x="86" y="786">data</text>
+      <path d="M132 782 H168" stroke="#26A5E4" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#aT)"/>
+      <text x="178" y="786">self-test progress, gateway fallback</text>
+      <text x="440" y="786" fill="#a99be0">No web page: the server answers only POST /api/v1/report with the key of a PC, anything else is 404.</text>
+    </g>
+  </g>
+</svg>

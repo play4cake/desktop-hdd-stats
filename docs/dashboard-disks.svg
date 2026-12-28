@@ -1,0 +1,254 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="712" viewBox="0 0 1200 712">
+  <!-- Illustration (not a screenshot) of dashboards/desktop-hdd-en.json, disks part, with made-up data -->
+  <rect width="1200" height="712" fill="#111217"/>
+  <defs><linearGradient id="lcd" gradientUnits="userSpaceOnUse" x1="160" y1="0" x2="540" y2="0"><stop offset="0" stop-color="#5794F2"/><stop offset="0.5" stop-color="#73BF69"/><stop offset="0.64" stop-color="#FADE2A"/><stop offset="0.79" stop-color="#F2495C"/></linearGradient></defs>
+  <g font-family="DejaVu Sans, Noto Sans, sans-serif" fill="#ccccdc">
+  <rect width="1200" height="48" fill="#181b1f"/>
+  <rect y="48" width="1200" height="1" fill="#2a2d35"/>
+  <g fill="#8e8ea0"><rect x="18" y="16" width="7" height="7" rx="1.5"/><rect x="27" y="16" width="7" height="7" rx="1.5"/><rect x="18" y="25" width="7" height="7" rx="1.5"/><rect x="27" y="25" width="7" height="7" rx="1.5"/></g>
+  <text x="46" y="29" font-size="14" fill="#8e8ea0">Dashboards  /  <tspan fill="#e4e4ef" font-weight="bold">Desktop disks (SMART)</tspan></text>
+  <rect x="980" y="11" width="132" height="27" rx="3" fill="#111217" stroke="#2f323a"/>
+  <circle cx="996" cy="24.5" r="6" fill="none" stroke="#a8a8b8" stroke-width="1.5"/>
+  <path d="M996 21 V24.5 H999" stroke="#a8a8b8" stroke-width="1.5" fill="none"/>
+  <text x="1010" y="29" font-size="13" fill="#d8d9e3">Last 7 days</text>
+  <rect x="1120" y="11" width="64" height="27" rx="3" fill="#111217" stroke="#2f323a"/>
+  <path d="M1139 19 A6 6 0 1 0 1141 25" stroke="#a8a8b8" stroke-width="1.5" fill="none"/>
+  <path d="M1136.5 17.5 L1140 19.5 L1137 22.5" stroke="#a8a8b8" stroke-width="1.5" fill="none"/>
+  <text x="1150" y="29" font-size="13" fill="#d8d9e3">5m</text>
+
+  <path d="M18 70 L22 74 L26 70" stroke="#d8d9e3" stroke-width="1.6" fill="none"/>
+  <text x="32" y="76" font-size="14" font-weight="bold" fill="#e4e4ef">Disks: last SMART state</text>
+
+  <rect x="16" y="88" width="1168" height="388" rx="4" fill="#181b1f" stroke="#24272e"/>
+  <text x="26" y="107" font-size="12" fill="#ccccdc">Disks</text>
+
+  <rect x="17" y="118" width="1166" height="28" fill="#1f2228"/>
+  <text x="26" y="136" font-size="12" font-weight="bold" fill="#5794F2">PC</text>
+  <text x="122" y="136" font-size="12" font-weight="bold" fill="#5794F2">disk</text>
+  <text x="190" y="136" font-size="12" font-weight="bold" fill="#5794F2">model</text>
+  <text x="380" y="136" font-size="12" font-weight="bold" fill="#5794F2">size</text>
+  <text x="440" y="136" font-size="12" font-weight="bold" fill="#5794F2">type</text>
+  <text x="494" y="136" font-size="12" font-weight="bold" fill="#5794F2">state</text>
+  <text x="572" y="136" font-size="12" font-weight="bold" fill="#5794F2">SMART</text>
+  <text x="646" y="136" font-size="12" font-weight="bold" fill="#5794F2">t°</text>
+  <text x="688" y="136" font-size="12" font-weight="bold" fill="#5794F2">power-on</text>
+  <text x="772" y="136" font-size="12" font-weight="bold" fill="#5794F2">5 realloc</text>
+  <text x="856" y="136" font-size="12" font-weight="bold" fill="#5794F2">197 pending</text>
+  <text x="950" y="136" font-size="12" font-weight="bold" fill="#5794F2">198 uncorr.</text>
+  <text x="1036" y="136" font-size="12" font-weight="bold" fill="#5794F2">199 CRC</text>
+  <text x="1100" y="136" font-size="12" font-weight="bold" fill="#5794F2">SSD wear</text>
+  <text x="26" y="165" font-size="12" fill="#ccccdc">desktop</text>
+  <text x="122" y="165" font-size="12" fill="#ccccdc">nvme0n1</text>
+  <text x="190" y="165" font-size="12" fill="#ccccdc">KINGSTON SNV2S1000G</text>
+  <text x="380" y="165" font-size="12" fill="#ccccdc">1 TB</text>
+  <text x="440" y="165" font-size="12" fill="#ccccdc">NVMe</text>
+  <text x="494" y="165" font-size="12" fill="#73BF69">working</text>
+  <rect x="568" y="150" width="62" height="21" rx="3" fill="#1d3b24"/>
+  <text x="572" y="165" font-size="12" fill="#73BF69">PASSED</text>
+  <text x="646" y="165" font-size="12" fill="#73BF69">44°</text>
+  <text x="688" y="165" font-size="12" fill="#ccccdc">10512 h</text>
+  <rect x="1100" y="155" width="44" height="11" rx="2" fill="#22252b"/><rect x="1100" y="155" width="4.0" height="11" rx="2" fill="#73BF69"/>
+  <text x="1150" y="165" font-size="11.5" fill="#ccccdc">9%</text>
+  <rect x="17" y="175" width="1166" height="29" fill="#1c1f24"/>
+  <text x="26" y="194" font-size="12" fill="#ccccdc">desktop</text>
+  <text x="122" y="194" font-size="12" fill="#ccccdc">sda</text>
+  <text x="190" y="194" font-size="12" fill="#ccccdc">CT500MX500SSD1</text>
+  <text x="380" y="194" font-size="12" fill="#ccccdc">500 GB</text>
+  <text x="440" y="194" font-size="12" fill="#ccccdc">SSD</text>
+  <text x="494" y="194" font-size="12" fill="#73BF69">working</text>
+  <rect x="568" y="179" width="62" height="21" rx="3" fill="#1d3b24"/>
+  <text x="572" y="194" font-size="12" fill="#73BF69">PASSED</text>
+  <text x="646" y="194" font-size="12" fill="#73BF69">33°</text>
+  <text x="688" y="194" font-size="12" fill="#ccccdc">29780 h</text>
+  <text x="772" y="194" font-size="12" fill="#6e7180">0</text>
+  <text x="856" y="194" font-size="12" fill="#6e7180">0</text>
+  <text x="950" y="194" font-size="12" fill="#6e7180">0</text>
+  <text x="1036" y="194" font-size="12" fill="#6e7180">0</text>
+  <rect x="1100" y="184" width="44" height="11" rx="2" fill="#22252b"/><rect x="1100" y="184" width="6.2" height="11" rx="2" fill="#73BF69"/>
+  <text x="1150" y="194" font-size="11.5" fill="#ccccdc">14%</text>
+  <text x="26" y="223" font-size="12" fill="#ccccdc">desktop</text>
+  <text x="122" y="223" font-size="12" fill="#ccccdc">sdb</text>
+  <text x="190" y="223" font-size="12" fill="#ccccdc">ST1000DM010-2EP102</text>
+  <text x="380" y="223" font-size="12" fill="#ccccdc">1 TB</text>
+  <text x="440" y="223" font-size="12" fill="#ccccdc">HDD</text>
+  <text x="494" y="223" font-size="12" fill="#73BF69">working</text>
+  <rect x="568" y="208" width="62" height="21" rx="3" fill="#1d3b24"/>
+  <text x="572" y="223" font-size="12" fill="#73BF69">PASSED</text>
+  <text x="646" y="223" font-size="12" fill="#73BF69">36°</text>
+  <text x="688" y="223" font-size="12" fill="#ccccdc">41960 h</text>
+  <text x="772" y="223" font-size="12" fill="#6e7180">0</text>
+  <text x="856" y="223" font-size="12" fill="#6e7180">0</text>
+  <text x="950" y="223" font-size="12" fill="#6e7180">0</text>
+  <text x="1036" y="223" font-size="12" fill="#6e7180">0</text>
+  <rect x="17" y="233" width="1166" height="29" fill="#1c1f24"/>
+  <text x="26" y="252" font-size="12" fill="#ccccdc">nas</text>
+  <text x="122" y="252" font-size="12" fill="#ccccdc">sda</text>
+  <text x="190" y="252" font-size="12" fill="#ccccdc">ST4000VN008-2DR166</text>
+  <text x="380" y="252" font-size="12" fill="#ccccdc">4 TB</text>
+  <text x="440" y="252" font-size="12" fill="#ccccdc">HDD</text>
+  <text x="494" y="252" font-size="12" fill="#73BF69">working</text>
+  <rect x="568" y="237" width="62" height="21" rx="3" fill="#1d3b24"/>
+  <text x="572" y="252" font-size="12" fill="#73BF69">PASSED</text>
+  <text x="646" y="252" font-size="12" fill="#73BF69">38°</text>
+  <text x="688" y="252" font-size="12" fill="#ccccdc">27140 h</text>
+  <text x="772" y="252" font-size="12" fill="#6e7180">0</text>
+  <text x="856" y="252" font-size="12" fill="#6e7180">0</text>
+  <text x="950" y="252" font-size="12" fill="#6e7180">0</text>
+  <text x="1036" y="252" font-size="12" fill="#6e7180">0</text>
+  <text x="26" y="281" font-size="12" fill="#ccccdc">nas</text>
+  <text x="122" y="281" font-size="12" fill="#ccccdc">sdb</text>
+  <text x="190" y="281" font-size="12" fill="#ccccdc">ST2000DM008-2FR102</text>
+  <text x="380" y="281" font-size="12" fill="#ccccdc">2 TB</text>
+  <text x="440" y="281" font-size="12" fill="#ccccdc">HDD</text>
+  <text x="494" y="281" font-size="12" fill="#73BF69">working</text>
+  <rect x="568" y="266" width="62" height="21" rx="3" fill="#1d3b24"/>
+  <text x="572" y="281" font-size="12" fill="#73BF69">PASSED</text>
+  <text x="646" y="281" font-size="12" fill="#73BF69">41°</text>
+  <text x="688" y="281" font-size="12" fill="#ccccdc">49310 h</text>
+  <rect x="768" y="266" width="58" height="21" rx="3" fill="#E0752D"/>
+  <text x="772" y="281" font-size="12" fill="#ffffff" font-weight="bold">24 ▲</text>
+  <rect x="852" y="266" width="58" height="21" rx="3" fill="#C4162A"/>
+  <text x="856" y="281" font-size="12" fill="#ffffff" font-weight="bold">16 ▲</text>
+  <rect x="946" y="266" width="58" height="21" rx="3" fill="#C4162A"/>
+  <text x="950" y="281" font-size="12" fill="#ffffff" font-weight="bold">4 ▲</text>
+  <text x="1036" y="281" font-size="12" fill="#6e7180">0</text>
+  <rect x="17" y="291" width="1166" height="29" fill="#1c1f24"/>
+  <text x="26" y="310" font-size="12" fill="#ccccdc">nas</text>
+  <text x="122" y="310" font-size="12" fill="#ccccdc">sdc</text>
+  <text x="190" y="310" font-size="12" fill="#ccccdc">WDC WD40EFRX-68N32N0</text>
+  <text x="380" y="310" font-size="12" fill="#ccccdc">4 TB</text>
+  <text x="440" y="310" font-size="12" fill="#ccccdc">HDD</text>
+  <text x="494" y="310" font-size="12" fill="#73BF69">working</text>
+  <rect x="568" y="295" width="62" height="21" rx="3" fill="#1d3b24"/>
+  <text x="572" y="310" font-size="12" fill="#73BF69">PASSED</text>
+  <text x="646" y="310" font-size="12" fill="#73BF69">37°</text>
+  <text x="688" y="310" font-size="12" fill="#ccccdc">54200 h</text>
+  <text x="772" y="310" font-size="12" fill="#6e7180">0</text>
+  <text x="856" y="310" font-size="12" fill="#6e7180">0</text>
+  <text x="950" y="310" font-size="12" fill="#6e7180">0</text>
+  <rect x="1032" y="295" width="40" height="21" rx="3" fill="#8a6d00"/>
+  <text x="1036" y="310" font-size="12" fill="#ffffff" font-weight="bold">2</text>
+  <text x="26" y="339" font-size="12" fill="#ccccdc">nas</text>
+  <text x="122" y="339" font-size="12" fill="#ccccdc">sdd</text>
+  <text x="190" y="339" font-size="12" fill="#ccccdc">ST4000VN008-2DR166</text>
+  <text x="380" y="339" font-size="12" fill="#ccccdc">4 TB</text>
+  <text x="440" y="339" font-size="12" fill="#ccccdc">HDD</text>
+  <text x="494" y="339" font-size="12" fill="#73BF69">working</text>
+  <rect x="568" y="324" width="62" height="21" rx="3" fill="#1d3b24"/>
+  <text x="572" y="339" font-size="12" fill="#73BF69">PASSED</text>
+  <text x="646" y="339" font-size="12" fill="#73BF69">39°</text>
+  <text x="688" y="339" font-size="12" fill="#ccccdc">27138 h</text>
+  <text x="772" y="339" font-size="12" fill="#6e7180">0</text>
+  <text x="856" y="339" font-size="12" fill="#6e7180">0</text>
+  <text x="950" y="339" font-size="12" fill="#6e7180">0</text>
+  <text x="1036" y="339" font-size="12" fill="#6e7180">0</text>
+  <rect x="17" y="349" width="1166" height="29" fill="#1c1f24"/>
+  <text x="26" y="368" font-size="12" fill="#ccccdc">workstation</text>
+  <text x="122" y="368" font-size="12" fill="#ccccdc">nvme0n1</text>
+  <text x="190" y="368" font-size="12" fill="#ccccdc">Samsung SSD 980 1TB</text>
+  <text x="380" y="368" font-size="12" fill="#ccccdc">1 TB</text>
+  <text x="440" y="368" font-size="12" fill="#ccccdc">NVMe</text>
+  <text x="494" y="368" font-size="12" fill="#73BF69">working</text>
+  <rect x="568" y="353" width="62" height="21" rx="3" fill="#1d3b24"/>
+  <text x="572" y="368" font-size="12" fill="#73BF69">PASSED</text>
+  <text x="646" y="368" font-size="12" fill="#73BF69">41°</text>
+  <text x="688" y="368" font-size="12" fill="#ccccdc">1123 h</text>
+  <rect x="1100" y="358" width="44" height="11" rx="2" fill="#22252b"/><rect x="1100" y="358" width="3.0" height="11" rx="2" fill="#73BF69"/>
+  <text x="1150" y="368" font-size="11.5" fill="#ccccdc">4%</text>
+  <text x="26" y="397" font-size="12" fill="#ccccdc">workstation</text>
+  <text x="122" y="397" font-size="12" fill="#ccccdc">sda</text>
+  <text x="190" y="397" font-size="12" fill="#ccccdc">WDC WD10EZEX-00WN4A0</text>
+  <text x="380" y="397" font-size="12" fill="#ccccdc">1 TB</text>
+  <text x="440" y="397" font-size="12" fill="#ccccdc">HDD</text>
+  <text x="494" y="397" font-size="12" fill="#73BF69">working</text>
+  <rect x="568" y="382" width="62" height="21" rx="3" fill="#1d3b24"/>
+  <text x="572" y="397" font-size="12" fill="#73BF69">PASSED</text>
+  <text x="646" y="397" font-size="12" fill="#73BF69">31°</text>
+  <text x="688" y="397" font-size="12" fill="#ccccdc">4412 h</text>
+  <text x="772" y="397" font-size="12" fill="#6e7180">0</text>
+  <text x="856" y="397" font-size="12" fill="#6e7180">0</text>
+  <text x="950" y="397" font-size="12" fill="#6e7180">0</text>
+  <text x="1036" y="397" font-size="12" fill="#6e7180">0</text>
+  <rect x="17" y="407" width="1166" height="29" fill="#1c1f24"/>
+  <text x="26" y="426" font-size="12" fill="#ccccdc">workstation</text>
+  <text x="122" y="426" font-size="12" fill="#ccccdc">sdb</text>
+  <text x="190" y="426" font-size="12" fill="#ccccdc">TOSHIBA HDWD120</text>
+  <text x="380" y="426" font-size="12" fill="#ccccdc">2 TB</text>
+  <text x="440" y="426" font-size="12" fill="#ccccdc">HDD</text>
+  <text x="494" y="426" font-size="12" fill="#73BF69">working</text>
+  <rect x="568" y="411" width="62" height="21" rx="3" fill="#1d3b24"/>
+  <text x="572" y="426" font-size="12" fill="#73BF69">PASSED</text>
+  <text x="646" y="426" font-size="12" fill="#73BF69">34°</text>
+  <text x="688" y="426" font-size="12" fill="#ccccdc">18733 h</text>
+  <text x="772" y="426" font-size="12" fill="#6e7180">0</text>
+  <text x="856" y="426" font-size="12" fill="#6e7180">0</text>
+  <text x="950" y="426" font-size="12" fill="#6e7180">0</text>
+  <text x="1036" y="426" font-size="12" fill="#6e7180">0</text>
+  <text x="26" y="455" font-size="12" fill="#ccccdc">workstation</text>
+  <text x="122" y="455" font-size="12" fill="#ccccdc">sdc</text>
+  <text x="190" y="455" font-size="12" fill="#ccccdc">WDC WD20EZBX-00AYRA0</text>
+  <text x="380" y="455" font-size="12" fill="#ccccdc">2 TB</text>
+  <text x="440" y="455" font-size="12" fill="#ccccdc">HDD</text>
+  <text x="494" y="455" font-size="12" fill="#5794F2">asleep</text>
+  <rect x="568" y="440" width="62" height="21" rx="3" fill="#1d3b24"/>
+  <text x="572" y="455" font-size="12" fill="#73BF69">PASSED</text>
+  <text x="646" y="455" font-size="12" fill="#8e8ea0">–</text>
+  <text x="688" y="455" font-size="12" fill="#ccccdc">7650 h</text>
+  <text x="772" y="455" font-size="12" fill="#6e7180">0</text>
+  <text x="856" y="455" font-size="12" fill="#6e7180">0</text>
+  <text x="950" y="455" font-size="12" fill="#6e7180">0</text>
+  <text x="1036" y="455" font-size="12" fill="#6e7180">0</text>
+  <rect x="16" y="484" width="580.0" height="212" rx="4" fill="#181b1f" stroke="#24272e"/>
+  <text x="26" y="503" font-size="12" fill="#ccccdc">Temperature now (PCs that are on)</text>
+
+  <text x="28" y="529" font-size="11" fill="#ccccdc">desktop nvme0n1</text>
+  <rect x="160" y="519" width="380.0" height="12" rx="2" fill="#22252b"/><rect x="160" y="519" width="238.9" height="12" rx="2" fill="url(#lcd)"/>
+  <text x="548.0" y="529" font-size="11.5" font-weight="bold" fill="#73BF69">44°</text>
+  <text x="28" y="546" font-size="11" fill="#ccccdc">desktop sda</text>
+  <rect x="160" y="536" width="380.0" height="12" rx="2" fill="#22252b"/><rect x="160" y="536" width="179.1" height="12" rx="2" fill="url(#lcd)"/>
+  <text x="548.0" y="546" font-size="11.5" font-weight="bold" fill="#73BF69">33°</text>
+  <text x="28" y="563" font-size="11" fill="#ccccdc">desktop sdb</text>
+  <rect x="160" y="553" width="380.0" height="12" rx="2" fill="#22252b"/><rect x="160" y="553" width="195.4" height="12" rx="2" fill="url(#lcd)"/>
+  <text x="548.0" y="563" font-size="11.5" font-weight="bold" fill="#73BF69">36°</text>
+  <text x="28" y="580" font-size="11" fill="#ccccdc">nas sda</text>
+  <rect x="160" y="570" width="380.0" height="12" rx="2" fill="#22252b"/><rect x="160" y="570" width="206.3" height="12" rx="2" fill="url(#lcd)"/>
+  <text x="548.0" y="580" font-size="11.5" font-weight="bold" fill="#73BF69">38°</text>
+  <text x="28" y="597" font-size="11" fill="#ccccdc">nas sdb</text>
+  <rect x="160" y="587" width="380.0" height="12" rx="2" fill="#22252b"/><rect x="160" y="587" width="222.6" height="12" rx="2" fill="url(#lcd)"/>
+  <text x="548.0" y="597" font-size="11.5" font-weight="bold" fill="#73BF69">41°</text>
+  <text x="28" y="614" font-size="11" fill="#ccccdc">nas sdc</text>
+  <rect x="160" y="604" width="380.0" height="12" rx="2" fill="#22252b"/><rect x="160" y="604" width="200.9" height="12" rx="2" fill="url(#lcd)"/>
+  <text x="548.0" y="614" font-size="11.5" font-weight="bold" fill="#73BF69">37°</text>
+  <text x="28" y="631" font-size="11" fill="#ccccdc">nas sdd</text>
+  <rect x="160" y="621" width="380.0" height="12" rx="2" fill="#22252b"/><rect x="160" y="621" width="211.7" height="12" rx="2" fill="url(#lcd)"/>
+  <text x="548.0" y="631" font-size="11.5" font-weight="bold" fill="#73BF69">39°</text>
+  <text x="28" y="648" font-size="11" fill="#ccccdc">workstation nvme0n1</text>
+  <rect x="160" y="638" width="380.0" height="12" rx="2" fill="#22252b"/><rect x="160" y="638" width="222.6" height="12" rx="2" fill="url(#lcd)"/>
+  <text x="548.0" y="648" font-size="11.5" font-weight="bold" fill="#73BF69">41°</text>
+  <text x="28" y="665" font-size="11" fill="#ccccdc">workstation sda</text>
+  <rect x="160" y="655" width="380.0" height="12" rx="2" fill="#22252b"/><rect x="160" y="655" width="168.3" height="12" rx="2" fill="url(#lcd)"/>
+  <text x="548.0" y="665" font-size="11.5" font-weight="bold" fill="#73BF69">31°</text>
+  <text x="28" y="682" font-size="11" fill="#ccccdc">workstation sdb</text>
+  <rect x="160" y="672" width="380.0" height="12" rx="2" fill="#22252b"/><rect x="160" y="672" width="184.6" height="12" rx="2" fill="url(#lcd)"/>
+  <text x="548.0" y="682" font-size="11.5" font-weight="bold" fill="#73BF69">34°</text>
+  <rect x="604.0" y="484" width="580.0" height="212" rx="4" fill="#181b1f" stroke="#24272e"/>
+  <text x="614.0" y="503" font-size="12" fill="#ccccdc">Bad sectors: 5 + 197 + 198 (only disks that have them)</text>
+
+  <path d="M648.0 652.0 H1168.0" stroke="#25282f" stroke-width="1"/><text x="642.0" y="656.0" font-size="11" fill="#8e8ea0" text-anchor="end">0</text>
+  <path d="M648.0 588.0 H1168.0" stroke="#25282f" stroke-width="1"/><text x="642.0" y="592.0" font-size="11" fill="#8e8ea0" text-anchor="end">25</text>
+  <path d="M648.0 524.0 H1168.0" stroke="#25282f" stroke-width="1"/><text x="642.0" y="528.0" font-size="11" fill="#8e8ea0" text-anchor="end">50</text>
+  <text x="685.1" y="668" font-size="11" fill="#8e8ea0" text-anchor="middle">12/22</text>
+  <text x="759.4" y="668" font-size="11" fill="#8e8ea0" text-anchor="middle">12/23</text>
+  <text x="833.7" y="668" font-size="11" fill="#8e8ea0" text-anchor="middle">12/24</text>
+  <text x="908.0" y="668" font-size="11" fill="#8e8ea0" text-anchor="middle">12/25</text>
+  <text x="982.3" y="668" font-size="11" fill="#8e8ea0" text-anchor="middle">12/26</text>
+  <text x="1056.6" y="668" font-size="11" fill="#8e8ea0" text-anchor="middle">12/27</text>
+  <text x="1130.9" y="668" font-size="11" fill="#8e8ea0" text-anchor="middle">12/28</text>
+
+  <path d="M648.0 626.4 L651.1 626.4 L654.2 626.4 L657.3 626.4 L660.4 626.4 L663.5 626.4 L666.6 626.4 L669.7 626.4 L672.8 626.4 L675.9 626.4 L679.0 626.4 L682.0 626.4 L685.1 626.4 L688.2 626.4 L691.3 626.4 L694.4 626.4 L697.5 626.4 L700.6 626.4 L703.7 626.4 L706.8 626.4 L709.9 626.4 L713.0 626.4 L716.1 626.4 L719.2 626.4 L722.3 626.4 L725.4 626.4 L728.5 626.4 L731.6 626.4 L734.7 626.4 L737.8 626.4 L740.9 626.4 L744.0 626.4 L747.0 626.4 L750.1 626.4 L753.2 626.4 L756.3 626.4 L759.4 626.4 L762.5 626.4 L765.6 626.4 L768.7 626.4 L771.8 626.4 L774.9 626.4 L778.0 626.4 L781.1 626.4 L784.2 626.4 L787.3 626.4 L790.4 626.4 L793.5 626.4 L796.6 626.4 L799.7 626.4 L802.8 626.4 L805.9 626.4 L809.0 626.4 L812.0 626.4 L815.1 626.4 L818.2 626.4 L821.3 626.4 L824.4 626.4 L827.5 626.4 L830.6 626.4 L833.7 626.4 L836.8 626.4 L839.9 626.4 L843.0 626.4 L846.1 626.4 L849.2 626.4 L852.3 626.4 L855.4 626.4 L858.5 626.4 L861.6 626.4 L864.7 626.4 L867.8 626.4 L870.9 626.4 L874.0 626.4 L877.0 626.4 L880.1 626.4 L883.2 626.4 L886.3 626.4 L889.4 626.4 L892.5 626.4 L895.6 626.4 L898.7 626.4 L901.8 626.4 L904.9 626.4 L908.0 626.4 L911.1 626.4 L914.2 626.4 L917.3 626.4 L920.4 626.4 L923.5 626.4 L926.6 626.4 L929.7 626.4 L932.8 626.4 L935.9 626.4 L939.0 626.4 L942.0 626.4 L945.1 626.4 L948.2 626.4 L951.3 626.4 L954.4 626.4 L957.5 626.4 L960.6 626.4 L963.7 626.4 L966.8 626.4 L969.9 626.4 L973.0 626.4 L976.1 626.4 L979.2 626.4 L982.3 626.4 L985.4 626.4 L988.5 626.4 L991.6 626.4 L994.7 626.4 L997.8 626.4 L1000.9 626.4 L1004.0 626.4 L1007.0 626.4 L1010.1 626.4 L1013.2 626.4 L1016.3 626.4 L1019.4 626.4 L1022.5 626.4 L1025.6 626.4 L1028.7 626.4 L1031.8 626.4 L1034.9 616.2 L1038.0 616.2 L1041.1 616.2 L1044.2 616.2 L1047.3 616.2 L1050.4 616.2 L1053.5 616.2 L1056.6 616.2 L1059.7 616.2 L1062.8 616.2 L1065.9 616.2 L1069.0 616.2 L1072.0 616.2 L1075.1 616.2 L1078.2 616.2 L1081.3 616.2 L1084.4 616.2 L1087.5 616.2 L1090.6 616.2 L1093.7 616.2 L1096.8 616.2 L1099.9 616.2 L1103.0 616.2 L1106.1 616.2 L1109.2 616.2 L1112.3 616.2 L1115.4 616.2 L1118.5 616.2 L1121.6 616.2 L1124.7 595.7 L1127.8 595.7 L1130.9 595.7 L1134.0 595.7 L1137.0 595.7 L1140.1 595.7 L1143.2 595.7 L1146.3 595.7 L1149.4 595.7 L1152.5 595.7 L1155.6 595.7 L1158.7 595.7 L1161.8 595.7 L1164.9 539.4 L1168.0 539.4 L1168.0 652 L648.0 652 Z" fill="#F2495C" fill-opacity="0.15"/>
+  <path d="M648.0 626.4 L651.1 626.4 L654.2 626.4 L657.3 626.4 L660.4 626.4 L663.5 626.4 L666.6 626.4 L669.7 626.4 L672.8 626.4 L675.9 626.4 L679.0 626.4 L682.0 626.4 L685.1 626.4 L688.2 626.4 L691.3 626.4 L694.4 626.4 L697.5 626.4 L700.6 626.4 L703.7 626.4 L706.8 626.4 L709.9 626.4 L713.0 626.4 L716.1 626.4 L719.2 626.4 L722.3 626.4 L725.4 626.4 L728.5 626.4 L731.6 626.4 L734.7 626.4 L737.8 626.4 L740.9 626.4 L744.0 626.4 L747.0 626.4 L750.1 626.4 L753.2 626.4 L756.3 626.4 L759.4 626.4 L762.5 626.4 L765.6 626.4 L768.7 626.4 L771.8 626.4 L774.9 626.4 L778.0 626.4 L781.1 626.4 L784.2 626.4 L787.3 626.4 L790.4 626.4 L793.5 626.4 L796.6 626.4 L799.7 626.4 L802.8 626.4 L805.9 626.4 L809.0 626.4 L812.0 626.4 L815.1 626.4 L818.2 626.4 L821.3 626.4 L824.4 626.4 L827.5 626.4 L830.6 626.4 L833.7 626.4 L836.8 626.4 L839.9 626.4 L843.0 626.4 L846.1 626.4 L849.2 626.4 L852.3 626.4 L855.4 626.4 L858.5 626.4 L861.6 626.4 L864.7 626.4 L867.8 626.4 L870.9 626.4 L874.0 626.4 L877.0 626.4 L880.1 626.4 L883.2 626.4 L886.3 626.4 L889.4 626.4 L892.5 626.4 L895.6 626.4 L898.7 626.4 L901.8 626.4 L904.9 626.4 L908.0 626.4 L911.1 626.4 L914.2 626.4 L917.3 626.4 L920.4 626.4 L923.5 626.4 L926.6 626.4 L929.7 626.4 L932.8 626.4 L935.9 626.4 L939.0 626.4 L942.0 626.4 L945.1 626.4 L948.2 626.4 L951.3 626.4 L954.4 626.4 L957.5 626.4 L960.6 626.4 L963.7 626.4 L966.8 626.4 L969.9 626.4 L973.0 626.4 L976.1 626.4 L979.2 626.4 L982.3 626.4 L985.4 626.4 L988.5 626.4 L991.6 626.4 L994.7 626.4 L997.8 626.4 L1000.9 626.4 L1004.0 626.4 L1007.0 626.4 L1010.1 626.4 L1013.2 626.4 L1016.3 626.4 L1019.4 626.4 L1022.5 626.4 L1025.6 626.4 L1028.7 626.4 L1031.8 626.4 L1034.9 616.2 L1038.0 616.2 L1041.1 616.2 L1044.2 616.2 L1047.3 616.2 L1050.4 616.2 L1053.5 616.2 L1056.6 616.2 L1059.7 616.2 L1062.8 616.2 L1065.9 616.2 L1069.0 616.2 L1072.0 616.2 L1075.1 616.2 L1078.2 616.2 L1081.3 616.2 L1084.4 616.2 L1087.5 616.2 L1090.6 616.2 L1093.7 616.2 L1096.8 616.2 L1099.9 616.2 L1103.0 616.2 L1106.1 616.2 L1109.2 616.2 L1112.3 616.2 L1115.4 616.2 L1118.5 616.2 L1121.6 616.2 L1124.7 595.7 L1127.8 595.7 L1130.9 595.7 L1134.0 595.7 L1137.0 595.7 L1140.1 595.7 L1143.2 595.7 L1146.3 595.7 L1149.4 595.7 L1152.5 595.7 L1155.6 595.7 L1158.7 595.7 L1161.8 595.7 L1164.9 539.4 L1168.0 539.4" fill="none" stroke="#F2495C" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="1168.0" cy="539.4" r="3.5" fill="#F2495C"/>
+  <rect x="618.0" y="682" width="14" height="4" rx="1" fill="#F2495C"/><text x="638.0" y="686" font-size="11.5" fill="#ccccdc">nas sdb ST2000DM008-2FR102</text>
+
+  </g>
+</svg>
