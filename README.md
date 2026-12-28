@@ -107,7 +107,9 @@ docker compose exec hddstats python -m hddstats send-test
 
 Without the `caddy` profile the service listens on `127.0.0.1:8088`: put your own reverse proxy with TLS in front of it, see [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile). Ports 80 and 443 must be open for the free certificate.
 
-**Ready image.** Each release is also published to the GitHub Container Registry: `ghcr.io/play4cake/desktop-hdd-stats:<version>` (and `:latest`). No login is needed. To skip the build, pull it (`docker pull ghcr.io/play4cake/desktop-hdd-stats:1.4.0` or `podman pull …`) and use that name instead of the locally built `desktop-hdd-stats` image, in `compose.yaml` (`image:`, without `--build`) or in the commands below.
+**Ready image.** Each release is also published to the GitHub Container Registry: `ghcr.io/play4cake/desktop-hdd-stats:<version>` (and `:latest`). No login is needed. To skip the build, pull it (`docker pull ghcr.io/play4cake/desktop-hdd-stats:1.4.1` or `podman pull …`) and use that name instead of the locally built `desktop-hdd-stats` image, in `compose.yaml` (`image:`, without `--build`) or in the commands below.
+
+**Signed image.** Since 1.4.1 every published image carries a signed build provenance attestation (SLSA): it proves that the image was built by this repository's release workflow from the tagged commit. To check it, run `gh attestation verify oci://ghcr.io/play4cake/desktop-hdd-stats:1.4.1 --repo play4cake/desktop-hdd-stats` (GitHub CLI; the image digest is checked against the attestation).
 
 <a id="en-podman"></a>
 ### 🦭 Or with Podman
@@ -261,11 +263,11 @@ Server: `python -m hddstats <command>` in the container.
 | `host-list` | PCs, disks, last report |
 | `send-test` | a test message to Telegram (with `TG_DRY_RUN=1` only to the log, and it says so) |
 | `migrate` | make or update the tables (also done at every start) |
-| `version`, `--version` | `desktop-hdd-stats 1.4.0` (needs no settings) |
+| `version`, `--version` | `desktop-hdd-stats 1.4.1` (needs no settings) |
 
 The first log line of the server has its version and where the messages go (`docker compose logs hddstats`).
 
-PC: `sudo hdd-agent <command>`: `status`, `print` (the disks, nothing is sent), `selftest-now`, `flush` (send the queue), `version` (`hdd-agent --version` → `hdd-agent 1.4.0`).
+PC: `sudo hdd-agent <command>`: `status`, `print` (the disks, nothing is sent), `selftest-now`, `flush` (send the queue), `version` (`hdd-agent --version` → `hdd-agent 1.4.1`).
 Every line of its log (`journalctl -u hdd-agent`) starts with the version; the last line of a run is the summary: disks, events, how many reports were sent or are still in the spool.
 
 <a id="en-safety"></a>
@@ -360,7 +362,9 @@ docker compose exec hddstats python -m hddstats send-test
 
 Без профиля `caddy` сервис слушает `127.0.0.1:8088`: поставьте перед ним свой обратный прокси с TLS, см. [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile). Для бесплатного сертификата должны быть открыты порты 80 и 443.
 
-**Готовый образ.** Каждый релиз публикуется и в GitHub Container Registry: `ghcr.io/play4cake/desktop-hdd-stats:<версия>` (и `:latest`). Входить в реестр не нужно. Чтобы не собирать образ, скачайте его (`docker pull ghcr.io/play4cake/desktop-hdd-stats:1.4.0` или `podman pull …`) и подставьте это имя вместо собранного локально `desktop-hdd-stats` — в `compose.yaml` (`image:`, без `--build`) или в командах ниже.
+**Готовый образ.** Каждый релиз публикуется и в GitHub Container Registry: `ghcr.io/play4cake/desktop-hdd-stats:<версия>` (и `:latest`). Входить в реестр не нужно. Чтобы не собирать образ, скачайте его (`docker pull ghcr.io/play4cake/desktop-hdd-stats:1.4.1` или `podman pull …`) и подставьте это имя вместо собранного локально `desktop-hdd-stats` — в `compose.yaml` (`image:`, без `--build`) или в командах ниже.
+
+**Подпись образа.** Начиная с 1.4.1 у каждого опубликованного образа есть подписанная аттестация происхождения сборки (SLSA): она подтверждает, что образ собран процессом релиза этого репозитория из коммита с тегом. Проверка: `gh attestation verify oci://ghcr.io/play4cake/desktop-hdd-stats:1.4.1 --repo play4cake/desktop-hdd-stats` (GitHub CLI; дайджест образа сверяется с аттестацией).
 
 <a id="ru-podman"></a>
 ### 🦭 Или с Podman
@@ -473,7 +477,7 @@ sudo hdd-agent status
 
 Сервер: `python -m hddstats <команда>` в контейнере — `host-add <имя>` (ключ один раз), `host-rotate <имя>`, `host-disable` / `host-enable <имя>`, `host-list`, `send-test`, `migrate`, `version` (`--version`). Первая строка журнала сервера — версия и куда уходят сообщения.
 
-ПК: `sudo hdd-agent <команда>` — `status`, `print` (диски, ничего не отправляет), `selftest-now`, `flush` (отправить очередь), `version` (`hdd-agent --version` → `hdd-agent 1.4.0`).
+ПК: `sudo hdd-agent <команда>` — `status`, `print` (диски, ничего не отправляет), `selftest-now`, `flush` (отправить очередь), `version` (`hdd-agent --version` → `hdd-agent 1.4.1`).
 Каждая строка журнала агента (`journalctl -u hdd-agent`) начинается с версии; последняя строка запуска — итог: диски, события, сколько отчётов ушло на сервер или осталось в очереди.
 
 <a id="ru-safety"></a>

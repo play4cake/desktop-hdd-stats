@@ -34,7 +34,7 @@ import urllib.request
 import uuid
 
 # The same version as the server (hddstats/__init__.py); tests/test_version.py checks that they match.
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 NAME = "hdd-agent"
 # HDD_AGENT_* overrides are for tests
 CONF = os.environ.get("HDD_AGENT_CONF", "/etc/hdd-agent.env")

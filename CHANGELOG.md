@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+- Published images carry a signed build provenance attestation; the README shows how to check it.
+- New example pictures in the docs.
+- No code changes: agents 1.4.0 work with this server and need no update.
+
 ## 1.4.0
 
 The version is visible everywhere, and alerts say what to do. Rebuild the server image and update the agent
