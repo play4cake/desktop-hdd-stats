@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="600" viewBox="0 0 980 600">
+  <!-- Animated terminal: installing the agent on a PC and its commands. Output as printed by agent/install.sh and
+       agent/hdd-agent 1.4.1, made-up data. Cycle 14 s; with prefers-reduced-motion everything is shown at once
+       (tools/render-images.sh renders the PNG that way). -->
+  <style>
+    .s { animation-duration: 14s; animation-timing-function: steps(1, end); animation-iteration-count: infinite; animation-fill-mode: both; }
+    .s1 { animation-name: k1; } .s2 { animation-name: k2; } .s3 { animation-name: k3; } .s4 { animation-name: k4; }
+    .s5 { animation-name: k5; } .s6 { animation-name: k6; } .s7 { animation-name: k7; } .s8 { animation-name: k8; }
+    .s9 { animation-name: k9; } .s10 { animation-name: k10; } .s11 { animation-name: k11; } .s12 { animation-name: k12; }
+    @keyframes k1 { 0% { opacity: 0; } 3% { opacity: 1; } 97% { opacity: 0; } }
+    @keyframes k2 { 0% { opacity: 0; } 9% { opacity: 1; } 97% { opacity: 0; } }
+    @keyframes k3 { 0% { opacity: 0; } 13% { opacity: 1; } 97% { opacity: 0; } }
+    @keyframes k4 { 0% { opacity: 0; } 21% { opacity: 1; } 97% { opacity: 0; } }
+    @keyframes k5 { 0% { opacity: 0; } 27% { opacity: 1; } 97% { opacity: 0; } }
+    @keyframes k6 { 0% { opacity: 0; } 36% { opacity: 1; } 97% { opacity: 0; } }
+    @keyframes k7 { 0% { opacity: 0; } 41% { opacity: 1; } 97% { opacity: 0; } }
+    @keyframes k8 { 0% { opacity: 0; } 51% { opacity: 1; } 97% { opacity: 0; } }
+    @keyframes k9 { 0% { opacity: 0; } 57% { opacity: 1; } 97% { opacity: 0; } }
+    @keyframes k10 { 0% { opacity: 0; } 67% { opacity: 1; } 97% { opacity: 0; } }
+    @keyframes k11 { 0% { opacity: 0; } 73% { opacity: 1; } 97% { opacity: 0; } }
+    @keyframes k12 { 0% { opacity: 0; } 79% { opacity: 1; } 97% { opacity: 0; } }
+    .blink { animation: blink 1s steps(1, end) infinite; }
+    @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .s, .blink { animation: none !important; opacity: 1 !important; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#120f26"/><stop offset="1" stop-color="#1d1740"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2159"/><stop offset="1" stop-color="#231b4a"/>
+    </linearGradient>
+    <filter id="sh" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+
+  <rect width="980" height="600" rx="16" fill="url(#bg)"/>
+  <rect x="12" y="12" width="956" height="576" rx="12" fill="#0d0b1c" stroke="#3a3170" filter="url(#sh)"/>
+  <path d="M12 24 A12 12 0 0 1 24 12 H956 A12 12 0 0 1 968 24 V46 H12 Z" fill="url(#bar)"/>
+  <circle cx="34" cy="29" r="6" fill="#ff6f7d"/><circle cx="54" cy="29" r="6" fill="#ffb84d"/><circle cx="74" cy="29" r="6" fill="#5ee6a0"/>
+  <text x="490" y="34" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="13" fill="#c8bdf2" text-anchor="middle">workstation — hdd-agent: install, first report, spool after a network outage</text>
+
+  <g font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="13" fill="#e6e1ff" xml:space="preserve">
+    <text class="s s1" x="26" y="74"><tspan fill="#5ee6a0">$</tspan> printf '%s\n' "$KEY" | sudo bash agent/install.sh --host workstation --url https://hdd.example.com/api/v1/report</text>
+    <g class="s s2">
+      <text x="26" y="93"><tspan fill="#5ee6a0">[hdd-agent]</tspan> installing /usr/local/sbin/hdd-agent</text>
+      <text x="26" y="112"><tspan fill="#5ee6a0">[hdd-agent]</tspan> writing /etc/hdd-agent.env (root 600)</text>
+    </g>
+    <g class="s s3">
+      <text x="26" y="131"><tspan fill="#5ee6a0">[hdd-agent]</tspan> writing systemd units</text>
+      <text x="26" y="150"><tspan fill="#5ee6a0">[hdd-agent]</tspan> smartd.conf: DEVICESCAN line replaced (original saved to /var/lib/hdd-agent/smartd.conf.orig)</text>
+      <text x="26" y="169"><tspan fill="#5ee6a0">[hdd-agent]</tspan> done, timer started. Check: sudo hdd-agent status ; journalctl -u hdd-agent -n 30</text>
+    </g>
+    <text class="s s4" x="26" y="198"><tspan fill="#5ee6a0">$</tspan> sudo systemctl start hdd-agent.service &amp;&amp; journalctl -u hdd-agent -n 2 -o cat</text>
+    <g class="s s5">
+      <text x="26" y="217"><tspan fill="#a99be0">hdd-agent 1.4.1:</tspan> tick: SMART snapshot of every disk, send the spool</text>
+      <text x="26" y="236"><tspan fill="#a99be0">hdd-agent 1.4.1:</tspan> tick: 4 disks (1 asleep, 0 not answering); events: none; sent 1 to hdd.example.com, <tspan fill="#5ee6a0">spool empty</tspan></text>
+    </g>
+    <text class="s s6" x="26" y="265"><tspan fill="#5ee6a0">$</tspan> sudo hdd-agent print</text>
+    <g class="s s7">
+      <text x="26" y="284"><tspan fill="#a99be0">hdd-agent 1.4.1:</tspan> print: table of the disks, nothing is sent</text>
+      <text x="26" y="303"><tspan fill="#7cc4ff">sda     </tspan> WDC WD10EZEX-00WN4A0     31° 4412 h  <tspan fill="#5ee6a0">SMART OK</tspan></text>
+      <text x="26" y="322"><tspan fill="#7cc4ff">sdb     </tspan> TOSHIBA HDWD120          34° 18733 h  <tspan fill="#5ee6a0">SMART OK</tspan></text>
+      <text x="26" y="341"><tspan fill="#7cc4ff">sdc     </tspan> <tspan fill="#8f84c4">asleep (not woken)</tspan></text>
+      <text x="26" y="360"><tspan fill="#7cc4ff">nvme0n1 </tspan> Samsung SSD 980 1TB      41° 1123 h  <tspan fill="#5ee6a0">SMART OK</tspan></text>
+    </g>
+    <text class="s s8" x="26" y="389"><tspan fill="#5ee6a0">$</tspan> sudo hdd-agent status        <tspan fill="#6f6699"># next morning, after an hour without internet</tspan></text>
+    <g class="s s9">
+      <text x="26" y="408">hdd-agent 1.4.1; PC: workstation; server: https://hdd.example.com/api/v1/report; key: set</text>
+      <text x="26" y="427">last tick: 2026-12-29 10:20; last delivery: 2026-12-29 09:10</text>
+      <text x="26" y="446">in spool: <tspan fill="#ffb84d">7</tspan> (oldest 2026-12-29 09:20)</text>
+      <text x="26" y="465">last error: 2026-12-29 10:20 <tspan fill="#ff6f7d">code no connection gaierror</tspan></text>
+      <text x="26" y="484">last self-test: 2026-12-28 21:42; every 7 days; excluded: ^nvme</text>
+    </g>
+    <text class="s s10" x="26" y="513"><tspan fill="#5ee6a0">$</tspan> sudo hdd-agent flush</text>
+    <g class="s s11">
+      <text x="26" y="532"><tspan fill="#a99be0">hdd-agent 1.4.1:</tspan> flush: send the spool</text>
+      <text x="26" y="551"><tspan fill="#a99be0">hdd-agent 1.4.1:</tspan> flush: sent 7 to hdd.example.com, <tspan fill="#5ee6a0">spool empty</tspan></text>
+    </g>
+  </g>
+  <g class="s s12">
+    <text x="26" y="570" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="13" fill="#5ee6a0">$</text>
+    <rect class="blink" x="42" y="559" width="8" height="15" fill="#e6e1ff"/>
+  </g>
+</svg>

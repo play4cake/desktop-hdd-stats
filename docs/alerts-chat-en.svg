@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="1030" viewBox="0 0 760 1030">
+  <!-- Illustration: a Telegram chat with desktop-hdd-stats alerts (UI_LANG=en). texts as in hddstats/texts.py and render.py, made-up data -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#171333"/><stop offset="1" stop-color="#120f26"/>
+    </linearGradient>
+    <linearGradient id="head" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2a2159"/><stop offset="1" stop-color="#1d1740"/>
+    </linearGradient>
+    <linearGradient id="av" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4aa8ff"/><stop offset="1" stop-color="#9a5be0"/>
+    </linearGradient>
+    <linearGradient id="bub" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2157"/><stop offset="1" stop-color="#231b4a"/>
+    </linearGradient>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="13" cy="13" r="1.1" fill="#b9a8ff" opacity="0.12"/>
+    </pattern>
+    <filter id="sh" x="-5%" y="-10%" width="110%" height="125%">
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+    <g id="disk">
+      <circle r="8.5" fill="none" stroke="#ffffff" stroke-width="2"/>
+      <circle r="2.6" fill="#ffffff"/>
+      <path d="M3.5 6.5 L7.5 1.5" stroke="#ffe08a" stroke-width="2.2" stroke-linecap="round"/>
+    </g>
+  </defs>
+
+  <rect width="760" height="1030" rx="16" fill="url(#bg)"/>
+  <rect y="64" width="760" height="950" fill="url(#dots)"/>
+
+  <g font-family="DejaVu Sans, Noto Sans, sans-serif">
+    <!-- chat header -->
+    <path d="M0 16 A16 16 0 0 1 16 0 H744 A16 16 0 0 1 760 16 V64 H0 Z" fill="url(#head)"/>
+    <rect y="63" width="760" height="1" fill="#3a3170"/>
+    <path d="M22 32 L30 24 M22 32 L30 40" stroke="#c8bdf2" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="62" cy="32" r="20" fill="url(#av)"/>
+    <use href="#disk" x="62" y="32"/>
+    <text x="94" y="28" font-size="17" font-weight="bold" fill="#ffffff">Home PCs · disks</text>
+    <text x="94" y="49" font-size="13" fill="#a99be0">3 members, desktop-hdd-stats bot</text>
+    <circle cx="686" cy="30" r="7" fill="none" stroke="#c8bdf2" stroke-width="2"/>
+    <path d="M691 35 L697 41" stroke="#c8bdf2" stroke-width="2.2" stroke-linecap="round"/>
+    <g fill="#c8bdf2"><circle cx="730" cy="24" r="2.2"/><circle cx="730" cy="32" r="2.2"/><circle cx="730" cy="40" r="2.2"/></g>
+
+    <!-- day separator -->
+    <rect x="335" y="76" width="90" height="22" rx="11" fill="#231b4a" opacity="0.9"/>
+    <text x="380" y="91.5" font-size="12" fill="#c8bdf2" text-anchor="middle">Today</text>
+
+    <!-- 1. serious problem (critical) -->
+    <rect x="72" y="106" width="664" height="302" rx="14" fill="url(#bub)" stroke="#3a3170" filter="url(#sh)"/>
+    <rect x="82" y="120" width="3.5" height="274" rx="1.75" fill="#ff6f7d"/>
+    <circle cx="44" cy="390" r="16" fill="url(#av)"/>
+    <use href="#disk" x="44" y="390" transform="translate(4.4 39) scale(0.9)"/>
+    <text x="94" y="128" font-size="13" font-weight="bold" fill="#7cc4ff">hdd-stats bot</text>
+    <text x="94" y="152" font-size="16" font-weight="bold" fill="#ffffff"><tspan font-family="Noto Color Emoji, sans-serif">🚨</tspan> SMART: serious disk problem · nas</text>
+    <g font-size="15" fill="#f1eeff">
+      <text x="94" y="178"><tspan font-family="Noto Color Emoji, sans-serif">🟡</tspan> sdb ST2000DM008-2FR1 SN …3KQ7LM: reallocated sectors</text>
+      <text x="118" y="200">(5) 8 → 24 <tspan fill="#ffb84d" font-weight="bold">(+16)</tspan></text>
+      <text x="94" y="226"><tspan font-family="Noto Color Emoji, sans-serif">🔴</tspan> sdb ST2000DM008-2FR1 SN …3KQ7LM: pending sectors</text>
+      <text x="118" y="248">(197) 2 → 16 <tspan fill="#ff6f7d" font-weight="bold">(+14)</tspan></text>
+      <text x="94" y="274"><tspan font-family="Noto Color Emoji, sans-serif">🔴</tspan> sdb ST2000DM008-2FR1 SN …3KQ7LM: uncorrectable sectors</text>
+      <text x="118" y="296">(198) 0 → 4 <tspan fill="#ff6f7d" font-weight="bold">(+4)</tspan></text>
+    </g>
+    <g font-size="14.5" fill="#c8bdf2">
+      <text x="94" y="324"><tspan font-family="Noto Color Emoji, sans-serif">👉</tspan> watch it on the Desktop disks dashboard; if it keeps growing,</text>
+      <text x="94" y="345">copy the data; copy the important data off the disk, then run a</text>
+      <text x="94" y="366">long self-test (smartctl -t long)</text>
+    </g>
+    <text x="94" y="394" font-size="13.5" font-style="italic" fill="#a99be0">desktop-hdd-stats 1.4.1 · nas · smart-alert · 22:10</text>
+    <text x="722" y="396" font-size="12" fill="#8f84c4" text-anchor="end">22:10</text>
+
+    <!-- 2. disk I/O errors in the kernel log -->
+    <rect x="72" y="420" width="664" height="286" rx="14" fill="url(#bub)" stroke="#3a3170" filter="url(#sh)"/>
+    <rect x="82" y="434" width="3.5" height="258" rx="1.75" fill="#ffb84d"/>
+    <circle cx="44" cy="688" r="16" fill="url(#av)"/>
+    <use href="#disk" x="44" y="688" transform="translate(4.4 68.8) scale(0.9)"/>
+    <text x="94" y="442" font-size="13" font-weight="bold" fill="#7cc4ff">hdd-stats bot</text>
+    <text x="94" y="466" font-size="16" font-weight="bold" fill="#ffffff"><tspan font-family="Noto Color Emoji, sans-serif">⚠️</tspan> Kernel: disk I/O errors — 12 · workstation</text>
+    <text x="94" y="492" font-size="15" fill="#f1eeff">sdc ×8, ata3.00 ×3, ata3 ×1</text>
+    <rect x="94" y="504" width="626" height="92" rx="8" fill="#171233" stroke="#2f2763"/>
+    <g font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="12.5" fill="#d9d2ff" xml:space="preserve">
+      <text x="106" y="525">ata3.00: exception Emask 0x10 SAct 0x0 SErr 0x4050000 action 0xe frozen</text>
+      <text x="106" y="545">ata3.00: failed command: READ FPDMA QUEUED</text>
+      <text x="106" y="565">ata3: hard resetting link</text>
+      <text x="106" y="585">I/O error, dev sdc, sector 1953524992 op 0x0:(READ) flags 0x0</text>
+    </g>
+    <g font-size="14.5" fill="#c8bdf2">
+      <text x="94" y="622"><tspan font-family="Noto Color Emoji, sans-serif">👉</tspan> check the data and power cables of the disk, try another port;</text>
+      <text x="94" y="643">log: journalctl -k (the next such message comes no earlier than</text>
+      <text x="94" y="664">in 60 min)</text>
+    </g>
+    <text x="94" y="692" font-size="13.5" font-style="italic" fill="#a99be0">desktop-hdd-stats 1.4.1 · workstation · kernel-io · 22:14</text>
+    <text x="722" y="694" font-size="12" fill="#8f84c4" text-anchor="end">22:14</text>
+
+    <!-- 3. disk missing -->
+    <rect x="72" y="718" width="664" height="162" rx="14" fill="url(#bub)" stroke="#3a3170" filter="url(#sh)"/>
+    <rect x="82" y="732" width="3.5" height="134" rx="1.75" fill="#ffb84d"/>
+    <circle cx="44" cy="862" r="16" fill="url(#av)"/>
+    <use href="#disk" x="44" y="862" transform="translate(4.4 86.2) scale(0.9)"/>
+    <text x="94" y="740" font-size="13" font-weight="bold" fill="#7cc4ff">hdd-stats bot</text>
+    <text x="94" y="764" font-size="16" font-weight="bold" fill="#ffffff"><tspan font-family="Noto Color Emoji, sans-serif">💽</tspan> Disks: changes · workstation</text>
+    <text x="94" y="790" font-size="15" fill="#f1eeff"><tspan font-family="Noto Color Emoji, sans-serif">❓</tspan> disk missing: sdc WD20EZBX-00AYRA0 2T · WD-WX12A34B5678</text>
+    <text x="94" y="812" font-size="15" fill="#f1eeff">(absent from two reports in a row)</text>
+    <text x="94" y="838" font-size="14.5" fill="#c8bdf2"><tspan font-family="Noto Color Emoji, sans-serif">👉</tspan> check the data and power cables of the disk, try another port</text>
+    <text x="94" y="866" font-size="13.5" font-style="italic" fill="#a99be0">desktop-hdd-stats 1.4.1 · workstation · disks · 22:30</text>
+    <text x="722" y="868" font-size="12" fill="#8f84c4" text-anchor="end">22:30</text>
+
+    <!-- 4. disk back -->
+    <rect x="72" y="892" width="664" height="114" rx="14" fill="url(#bub)" stroke="#3a3170" filter="url(#sh)"/>
+    <rect x="82" y="906" width="3.5" height="86" rx="1.75" fill="#5ee6a0"/>
+    <circle cx="44" cy="988" r="16" fill="url(#av)"/>
+    <use href="#disk" x="44" y="988" transform="translate(4.4 98.8) scale(0.9)"/>
+    <text x="94" y="914" font-size="13" font-weight="bold" fill="#7cc4ff">hdd-stats bot</text>
+    <text x="94" y="938" font-size="16" font-weight="bold" fill="#ffffff"><tspan font-family="Noto Color Emoji, sans-serif">💽</tspan> Disks: changes · workstation</text>
+    <text x="94" y="964" font-size="15" fill="#f1eeff"><tspan font-family="Noto Color Emoji, sans-serif">✅</tspan> disk back in place: sdc WD20EZBX-00AYRA0</text>
+    <text x="94" y="992" font-size="13.5" font-style="italic" fill="#a99be0">desktop-hdd-stats 1.4.1 · workstation · disks · 23:05</text>
+    <text x="722" y="994" font-size="12" fill="#8f84c4" text-anchor="end">23:05</text>
+  </g>
+</svg>

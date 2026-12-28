@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- README: more pictures (Telegram chat, detailed diagram, terminals with an animated agent session, Grafana dashboard illustrations) and one row of badges; no code changes.
+
 ## 1.4.1
 
 - Published images carry a signed build provenance attestation; the README shows how to check it.
