@@ -8,6 +8,7 @@ POST ${TV_URL}/v1/send API): alerts go there on behalf of the PC (host), the gat
 Self-test progress messages (selftest_started / selftest_done) always go straight to the bot: they are deleted
 later by message_id, and the gateway does not return one. Key rejected (401/403) -> straight to the bot; gateway
 down -> retried from the queue, and after TV_FALLBACK_AFTER seconds sent straight to the bot with a note.
+The gateway gets service = "desktop-hdd-stats X.Y.Z" (it signs the message "desktop-hdd-stats X.Y.Z · PC").
 """
 from __future__ import annotations
 
@@ -19,12 +20,15 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
+from .render import SIGN
 from .texts import t
 
 log = logging.getLogger("hddstats")
 
 DIRECT_KINDS = ("selftest_started", "selftest_done")   # deleted later by message_id: only straight to the bot
-FOOT_RE = re.compile(r"\n?<i>[^<\n]* · desktop-hdd-stats · [^<\n]*</i>\s*\Z")   # our own footer (render.foot)
+# our own footer (render.foot): "desktop-hdd-stats 1.4.0 · PC · ..." and the older "PC · desktop-hdd-stats · ..."
+# (queued messages are rendered when the report arrives: right after an upgrade some still have the old footer)
+FOOT_RE = re.compile(r"\n?<i>(?:desktop-hdd-stats \d[\w.+-]*|[^<\n]* · desktop-hdd-stats) · [^<\n]*</i>\s*\Z")
 
 
 class TgError(Exception):
@@ -47,7 +51,7 @@ class Telegram:
 
     def _visor(self, text: str, host: str | None, created: datetime | None) -> int:
         """POST to the gateway: HTTP status (0 = network error, no answer)."""
-        body = {"service": "desktop-hdd-stats", "text": FOOT_RE.sub("", text), "level": "warn"}
+        body = {"service": SIGN, "text": FOOT_RE.sub("", text), "level": "warn"}
         if host:
             body["host"] = host
         if created:

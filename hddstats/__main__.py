@@ -11,6 +11,7 @@ usage: python -m hddstats [command]
   host-enable <name>       accept reports from a PC again
   host-list                list PCs
   send-test                send a test message to Telegram
+  version, --version       print "desktop-hdd-stats X.Y.Z" (needs no settings and no database)
 
 In a container: docker compose exec hddstats python -m hddstats host-add my-pc
 """
@@ -33,6 +34,9 @@ def _setup_logging() -> None:
 
 def main(argv: list[str]) -> int:
     cmd = argv[0] if argv else "run"
+    if cmd in ("version", "--version"):
+        print(f"desktop-hdd-stats {__version__}")
+        return 0
     try:
         cfg = Config.from_env()
     except ValueError as e:
@@ -52,7 +56,12 @@ def main(argv: list[str]) -> int:
     svc = Service(cfg)
     if cmd == "run":
         from . import server
-        logging.getLogger("hddstats").info("desktop-hdd-stats %s: starting", __version__)
+        # the first log line: the version and where the messages go (no addresses, no keys)
+        tg = ("TG_DRY_RUN (log only)" if cfg.tg_dry_run else
+              "alerts via the gateway, self-tests straight to the bot" if cfg.tv_url and cfg.tv_token else
+              "straight to the bot" if cfg.tg_token and cfg.tg_chat else "not configured")
+        logging.getLogger("hddstats").info("desktop-hdd-stats %s: starting (reports :%d, /metrics :%d; Telegram: %s)",
+                                           __version__, cfg.ingest_port, cfg.status_port, tg)
         svc.store.migrate()
         server.start(svc)
         svc.start_worker()

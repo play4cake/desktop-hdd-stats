@@ -110,10 +110,12 @@ class StorePgTest(unittest.TestCase):
         self.store.outbox_sent(started["id"], 555, datetime.now(timezone.utc))
         self.ingest({"sda": with_attr(wd, 197, 2)}, events=[{"type": "selftest_done", "kind": "short",
                     "started_at": st, "results": [{"dev": "sda", "state": "done", "passed": True,
-                                                    "status": "Completed without error"}]}])
+                                                    "status": "Completed without error"}],
+                    "next_at": st + 7 * 86400}])
         done = self.q("SELECT * FROM notifications WHERE kind = 'selftest_done'")[0]
         self.assertIn("⚠️ sda WD10EZEX-00WN4A0", done["text"])       # test passed, but pending sectors exist
         self.assertIn("pend.2", done["text"])
+        self.assertIn("\nnext self-test ~", done["text"])                # agent 1.4.0+ sends next_at
         self.assertEqual([r["message_id"] for r in self.store.outbox_to_delete(done, datetime.now(timezone.utc))], [555])
         run = self.q("SELECT * FROM selftest_runs")[0]
         self.assertEqual((run["total"], run["problems"]), (1, 1))
@@ -126,6 +128,7 @@ class StorePgTest(unittest.TestCase):
             self.ingest({"sda": with_attr(wd, 197, 2)}, events=[{"type": "kernel_io", "total": 3,
                         "by_dev": {"sda": 3}, "sample": ["I/O error, dev sda"]}])
         self.assertEqual(sum(1 for n in self.notes() if n["kind"] == "kernel_io"), 1)
+        self.assertIn("no earlier than in 60 min", [n for n in self.notes() if n["kind"] == "kernel_io"][0]["text"])
         self.assertEqual(self.q("SELECT count(*) AS n FROM events WHERE kind = 'kernel_io'")[0]["n"], 2)
 
         # 7. a disk moved to another PC
@@ -160,9 +163,10 @@ class StorePgTest(unittest.TestCase):
         self.ingest({"sda": wd})                                   # first report: "new PC"
         self.assertIn("🆕 <b>Новый ПК в desktop-hdd-stats</b> · дисков: 1", self.notes()[-1]["text"])
         self.ingest({"sda": with_attr(wd, 197, 2)})
-        self.assertIn("ожидающие сектора (197) 0 → 2", self.notes()[-1]["text"])
+        self.assertIn("ожидающие сектора (197) 0 → 2 (+2)", self.notes()[-1]["text"])
+        self.assertIn("\n👉 скопируйте важные данные с диска", self.notes()[-1]["text"])
         self.assertEqual(self.q("SELECT message FROM events WHERE kind = 'attr_growth'")[0]["message"],
-                         "sda WD10EZEX-00WN4A0: ожидающие сектора (197) 0 → 2")
+                         "sda WD10EZEX-00WN4A0 №…AL0005: ожидающие сектора (197) 0 → 2 (+2)")
 
 
 if __name__ == "__main__":

@@ -12,7 +12,9 @@ Commands:
   selftest-now  start a short self-test now (without waiting a week).
   status        spool, self-test and settings (without the key).
   print         read the disks and print a table, send nothing.
-  version
+  version, --version   print "hdd-agent X.Y.Z".
+Log (journalctl -u hdd-agent): every line starts with "hdd-agent X.Y.Z:"; the first line of a run says the command and
+  what it does, the last one is the summary: disks, events, how many reports were sent or are still in the spool.
 Settings: /etc/hdd-agent.env (root 600): HDD_URL, HDD_HOST, HDD_TOKEN, HDD_SELFTEST_DAYS, HDD_SELFTEST_EXCLUDE,
   HDD_SELFTEST_MIN_UPTIME_S, HDD_KERNEL_IO.
 """
@@ -27,10 +29,13 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
-VERSION = "1.0.0"
+# The same version as the server (hddstats/__init__.py); tests/test_version.py checks that they match.
+VERSION = "1.4.0"
+NAME = "hdd-agent"
 # HDD_AGENT_* overrides are for tests
 CONF = os.environ.get("HDD_AGENT_CONF", "/etc/hdd-agent.env")
 STATE_DIR = os.environ.get("HDD_AGENT_STATE", "/var/lib/hdd-agent")
@@ -57,7 +62,7 @@ KERNEL_RE = re.compile(
 
 
 def log(msg):
-    print(f"hdd-agent: {msg}", file=sys.stderr, flush=True)
+    print(f"{NAME} {VERSION}: {msg}", file=sys.stderr, flush=True)
 
 
 # --- settings and state ---------------------------------------------------------------------------------------
@@ -408,9 +413,12 @@ def post(conf, body):
 
 
 def flush(conf, st):
+    """Send the spool. Returns the summary {sent, rejected, left, err} for the last log line."""
+    res = {"sent": 0, "rejected": 0, "left": 0, "err": ""}
     if not conf.ready():
         log(f"HDD_URL, HDD_HOST or HDD_TOKEN missing in {CONF}: reports stay in the spool")
-        return
+        res.update(left=len(spool_files()), err="not configured")
+        return res
     end = time.monotonic() + FLUSH_BUDGET_S
     sent = 0
     for f in spool_files():
@@ -435,13 +443,32 @@ def flush(conf, st):
             for old in rej[:-REJECTED_KEEP]:
                 os.unlink(os.path.join(SPOOL_DIR, "rejected", old))
             log(f"server rejected {f}: {code} {msg}")
+            res["rejected"] += 1
             continue
-        log(f"send failed ({code or 'no connection'} {msg}); in spool: {len(spool_files())}")
+        res["err"] = f"{code or 'no connection'} {msg}".strip()
         break
+    res["sent"] = sent
+    res["left"] = len(spool_files())
     if sent:
         st["last_sent_at"] = time.time()
-        if not spool_files():
+        if not res["left"]:
             st.pop("last_error", None)
+    return res
+
+
+def sent_summary(conf, res):
+    """The delivery in one phrase: how many reports went where, what is left and when it goes."""
+    where = urllib.parse.urlsplit(conf.url).hostname or "the server"
+    out = f"sent {res['sent']} to {where}"
+    if res["rejected"]:
+        out += f", rejected by the server {res['rejected']} (kept in {SPOOL_DIR}/rejected)"
+    if res["err"]:
+        out += f"; not sent ({res['err']}): {res['left']} in the spool, retry on the next run"
+    elif res["left"]:
+        out += f"; {res['left']} more in the spool, they go on the next run"
+    else:
+        out += ", spool empty"
+    return out
 
 
 # --- commands -------------------------------------------------------------------------------------------------
@@ -471,8 +498,10 @@ def cmd_tick(conf, force_selftest=False):
             if running and now < pend["deadline"] and pend.get("boot_id") == boot_id:
                 pass                                # still running: result on the next check
             else:
+                # next_at: when the next self-test is due (shown by servers 1.4.0+, older ones ignore the field)
+                nxt = float(st.get("last_selftest_at") or pend["started_at"]) + conf.selftest_days * 86400
                 events.append({"type": "selftest_done", "kind": pend["kind"], "started_at": pend["started_at"],
-                               "results": selftest_results(pend, disks, running)})
+                               "results": selftest_results(pend, disks, running), "next_at": nxt})
                 st.pop("pending_selftest", None)
         elif (force_selftest or selftest_due(st, now, conf)) and uptime >= conf.min_uptime:
             ev = start_selftest(disks, conf, st, now, boot_id)
@@ -486,8 +515,12 @@ def cmd_tick(conf, force_selftest=False):
         spool_write(payload(conf, "tick", boot_id, booted_at, uptime, new_boot, disks, events))
         st["boot_id"] = boot_id
         st["last_tick_at"] = now
-        flush(conf, st)
+        res = flush(conf, st)
         save_state(st)
+    asleep = sum(1 for j in disks.values() if j is not None and is_standby(j))
+    silent = sum(1 for j in disks.values() if j is None)
+    evs = ", ".join(e["type"] for e in events) or "none"
+    log(f"tick: {len(disks)} disks ({asleep} asleep, {silent} not answering); events: {evs}; {sent_summary(conf, res)}")
 
 
 def cmd_smartd(conf):
@@ -502,8 +535,9 @@ def cmd_smartd(conf):
     try:
         with Lock(wait_s=150):
             st = load_state()
-            flush(conf, st)
+            res = flush(conf, st)
             save_state(st)
+        log(f"smartd-event: {ev['device']} {ev['failtype']}; {sent_summary(conf, res)}")
     except TimeoutError:
         log("agent busy: the event will be sent with the next tick")
 
@@ -512,7 +546,7 @@ def cmd_status(conf):
     st = load_state()
     fmt = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t)) if t else "-"  # noqa: E731
     files = spool_files()
-    print(f"agent {VERSION}; PC: {conf.host or '(not set)'}; server: {conf.url or '(not set)'}; "
+    print(f"{NAME} {VERSION}; PC: {conf.host or '(not set)'}; server: {conf.url or '(not set)'}; "
           f"key: {'set' if conf.token else 'MISSING'}")
     print(f"last tick: {fmt(st.get('last_tick_at'))}; last delivery: {fmt(st.get('last_sent_at'))}")
     print(f"in spool: {len(files)}" + (f" (oldest {fmt(int(files[0].split('-')[0]) / 1e9)})" if files else ""))
@@ -540,11 +574,19 @@ def cmd_print():
               f"{'  self-test running' if is_running(j) else ''}")
 
 
+# the first log line of a run: what it does
+MODES = {"tick": "SMART snapshot of every disk, send the spool", "selftest-now": "self-test now, SMART snapshot, send",
+         "smartd-event": "smartd event: spool it and send it", "flush": "send the spool",
+         "print": "table of the disks, nothing is sent"}
+
+
 def main(argv):
     cmd = argv[0] if argv else "tick"
-    if cmd == "version":
-        print(VERSION)
+    if cmd in ("version", "--version"):
+        print(f"{NAME} {VERSION}")
         return 0
+    if cmd in MODES:
+        log(f"{cmd}: {MODES[cmd]}")
     if cmd == "print":
         cmd_print()
         return 0
@@ -565,8 +607,9 @@ def main(argv):
         elif cmd == "flush":
             with Lock(wait_s=120):
                 st = load_state()
-                flush(conf, st)
+                res = flush(conf, st)
                 save_state(st)
+            log(f"flush: {sent_summary(conf, res)}")
         else:
             print(__doc__, file=sys.stderr)
             return 2

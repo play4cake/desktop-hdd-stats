@@ -345,7 +345,12 @@ class Store:
             ctx.events.append((Event("selftest_done", "warning" if bad else "info",
                                      t("ev_selftest_done", kind=kind, ok=len(rows) - bad, total=len(rows)),
                                      {"results": results}), None))
-            ctx.notes.append(("selftest_done", grp, self.r.selftest_done(rep.host, kind, rows, rep.collected_at, now)))
+            # agents 1.4.0+ send next_at, the time of the next self-test (older agents do not: no "next" line)
+            nxt = e.get("next_at")
+            next_at = _ts(nxt, None) if isinstance(nxt, (int, float)) and not isinstance(nxt, bool) and 0 < nxt < 4e9 \
+                else None
+            ctx.notes.append(("selftest_done", grp, self.r.selftest_done(rep.host, kind, rows, rep.collected_at, now,
+                                                                         next_at)))
         elif etype == "smartd":
             dev, ft = str(e.get("device") or "?")[:80], str(e.get("failtype") or "?")[:40]
             msg = str(e.get("message") or "")[:1000]
@@ -363,7 +368,8 @@ class Store:
             recent = c.execute("SELECT 1 FROM notifications WHERE host_id = %s AND kind = 'kernel_io' AND created_at > %s",
                                (host["id"], now - self.kernel_notify_every)).fetchone()
             if not recent:
-                ctx.notes.append(("kernel_io", None, self.r.kernel_errors(rep.host, total, by, sample, rep.collected_at, now)))
+                ctx.notes.append(("kernel_io", None, self.r.kernel_errors(rep.host, total, by, sample, rep.collected_at, now,
+                                                                          self.kernel_notify_every)))
 
     # --- Telegram outbox ---------------------------------------------------------------------------------
     def outbox_next(self, now: datetime) -> dict | None:
