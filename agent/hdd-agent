@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""hdd-agent: desktop-hdd-stats agent for a home PC (runs as root from a systemd timer). Python stdlib only.
+"""EN: hdd-agent: desktop-hdd-stats agent for a home PC (runs as root from a systemd timer). Python stdlib only.
 
 Sends gzip JSON reports to the server (HDD_URL, Bearer key of this PC). The PC never holds the Telegram token.
 If the server is unreachable, reports wait in an on-disk spool and are delivered when it is back.
@@ -17,6 +17,24 @@ Log (journalctl -u hdd-agent): every line starts with "hdd-agent X.Y.Z:"; the fi
   what it does, the last one is the summary: disks, events, how many reports were sent or are still in the spool.
 Settings: /etc/hdd-agent.env (root 600): HDD_URL, HDD_HOST, HDD_TOKEN, HDD_SELFTEST_DAYS, HDD_SELFTEST_EXCLUDE,
   HDD_SELFTEST_MIN_UPTIME_S, HDD_BROKEN_LOG_MODELS, HDD_KERNEL_IO.
+RU: hdd-agent: агент desktop-hdd-stats для домашнего ПК (работает от root по таймеру systemd). Только стандартная библиотека Python.
+
+Шлёт на сервер отчёты JSON в gzip (HDD_URL, ключ Bearer этого ПК). Токена Telegram на ПК нет никогда.
+Если сервер недоступен, отчёты ждут в очереди на диске и уходят, когда он снова доступен.
+
+Команды:
+  tick          снимок SMART каждого диска; короткий самотест раз в HDD_SELFTEST_DAYS (1) дней; отправка очереди.
+                Таймер: через 2 мин после включения, затем каждые 10 мин.
+  smartd-event  вызывает smartd (/etc/smartmontools/run.d/30-hdd-agent): поставить событие в очередь и отправить сразу.
+  flush         отправить очередь.
+  selftest-now  запустить короткий самотест сейчас (не дожидаясь срока).
+  status        очередь, самотест и настройки (без ключа).
+  print         прочитать диски и напечатать таблицу, ничего не отправлять.
+  version, --version   напечатать "hdd-agent X.Y.Z".
+Журнал (journalctl -u hdd-agent): каждая строка начинается с "hdd-agent X.Y.Z:"; первая строка запуска - команда и
+  что она делает, последняя - сводка: диски, события, сколько отчётов отправлено или ещё в очереди.
+Настройки: /etc/hdd-agent.env (root 600): HDD_URL, HDD_HOST, HDD_TOKEN, HDD_SELFTEST_DAYS, HDD_SELFTEST_EXCLUDE,
+  HDD_SELFTEST_MIN_UPTIME_S, HDD_BROKEN_LOG_MODELS, HDD_KERNEL_IO.
 """
 import fcntl
 import gzip
@@ -33,32 +51,45 @@ import urllib.parse
 import urllib.request
 import uuid
 
-# The same version as the server (hddstats/__init__.py); tests/test_version.py checks that they match.
+# EN: The same version as the server (hddstats/__init__.py); tests/test_version.py checks that they match.
+# RU: Та же версия, что у сервера (hddstats/__init__.py); совпадение проверяет tests/test_version.py.
 VERSION = "1.5.1"
 NAME = "hdd-agent"
-# HDD_AGENT_* overrides are for tests
+# HDD_AGENT_* overrides are for tests · переменные HDD_AGENT_* нужны для тестов
 CONF = os.environ.get("HDD_AGENT_CONF", "/etc/hdd-agent.env")
 STATE_DIR = os.environ.get("HDD_AGENT_STATE", "/var/lib/hdd-agent")
 SPOOL_DIR = os.environ.get("HDD_AGENT_SPOOL", "/var/spool/hdd-agent")
 SMARTCTL = os.environ.get("HDD_AGENT_SMARTCTL", "smartctl")
 SELF = os.path.realpath(__file__)
 
-SPOOL_MAX_FILES = 3000             # ~3 weeks of reports every 10 minutes
+SPOOL_MAX_FILES = 3000  # ~3 weeks of reports every 10 minutes · отчёты примерно за 3 недели, по одному в 10 минут
 SPOOL_MAX_BYTES = 64 << 20
 REJECTED_KEEP = 20
 HTTP_TIMEOUT = 20
-FLUSH_BUDGET_S = 90                # one spool flush takes no longer than this (the timer must not hang)
-SELFTEST_BOOT_GRACE_S = 6 * 3600   # the first self-test after boot may run this much earlier
-# Models whose firmware returns random data instead of the error and self-test logs. Patriot P210 (HDFED3.2): three reads
-# in a row give three different logs, and a self-test is accepted but never runs. The logs of such disks are dropped and
-# no self-test is started; SMART attributes, the health status and kernel errors work as usual.
-# HDD_BROKEN_LOG_MODELS adds more models.
+# EN: one spool flush takes no longer than this (the timer must not hang)
+# RU: одна отправка очереди идёт не дольше этого (таймер не должен зависнуть)
+FLUSH_BUDGET_S = 90
+# EN: the first self-test after boot may run this much earlier
+# RU: первый самотест после включения может пройти на столько раньше
+SELFTEST_BOOT_GRACE_S = 6 * 3600
+# EN: Models whose firmware returns random data instead of the error and self-test logs. Patriot P210 (HDFED3.2): three reads
+#   in a row give three different logs, and a self-test is accepted but never runs. The logs of such disks are dropped and
+#   no self-test is started; SMART attributes, the health status and kernel errors work as usual.
+#   HDD_BROKEN_LOG_MODELS adds more models.
+# RU: Модели, прошивка которых вместо журналов ошибок и самотестов отдаёт случайные данные. Patriot P210 (HDFED3.2): три
+#   чтения подряд дают три разных журнала, а самотест принимается, но не выполняется. Журналы таких дисков отбрасываются,
+#   самотест не запускается; атрибуты SMART, общий статус и ошибки ядра работают как обычно.
+#   HDD_BROKEN_LOG_MODELS добавляет другие модели.
 BROKEN_LOG_MODELS = ("Patriot P210",)
-SELFTEST_EXTRA_MIN = 30            # result is due by test time + this, otherwise "did not finish"
-# large parts of the smartctl output the server does not need: stripped before sending
+# EN: result is due by test time + this, otherwise "did not finish"
+# RU: итог нужен к времени теста + это, иначе "не завершился"
+SELFTEST_EXTRA_MIN = 30
+# EN: large parts of the smartctl output the server does not need: stripped before sending
+# RU: крупные части вывода smartctl, которые серверу не нужны: вырезаются перед отправкой
 BULKY = ("ata_sct_temperature_history", "ata_log_directory", "nvme_power_states", "nvme_optional_admin_commands",
          "nvme_optional_nvm_commands", "nvme_log_page_attributes", "nvme_firmware_update_capabilities", "local_time")
-# disk errors in the kernel log (not GPU driver noise and the like)
+# EN: disk errors in the kernel log (not GPU driver noise and the like)
+# RU: ошибки дисков в журнале ядра (а не шум видеодрайвера и подобное)
 KERNEL_RE = re.compile(
     r"I/O error, dev (?P<d1>[a-z0-9]+)|Buffer I/O error on dev (?P<d2>[a-z0-9]+)|"
     r"(?P<ata>ata\d+(?:\.\d+)?): (?:exception Emask|failed command|hard resetting link|SError:|status: \{ DRDY ERR)|"
@@ -71,7 +102,7 @@ def log(msg):
     print(f"{NAME} {VERSION}: {msg}", file=sys.stderr, flush=True)
 
 
-# --- settings and state ---------------------------------------------------------------------------------------
+# --- settings and state · настройки и состояние ---
 class Conf:
     def __init__(self, path=CONF):
         env = {}
@@ -89,7 +120,8 @@ class Conf:
         self.host = env.get("HDD_HOST", "")
         self.token = env.get("HDD_TOKEN", "")
         self.selftest_days = float(env.get("HDD_SELFTEST_DAYS", "1") or 1)
-        # some NVMe drives never finish a self-test under desktop load, so NVMe is excluded by default
+        # EN: some NVMe drives never finish a self-test under desktop load, so NVMe is excluded by default
+        # RU: некоторые NVMe никогда не заканчивают самотест под нагрузкой рабочего стола, поэтому NVMe по умолчанию исключены
         self.exclude = env.get("HDD_SELFTEST_EXCLUDE", "^nvme")
         self.min_uptime = int(env.get("HDD_SELFTEST_MIN_UPTIME_S", "120") or 120)
         self.broken_logs = [m.strip().lower() for m in (*BROKEN_LOG_MODELS, *env.get("HDD_BROKEN_LOG_MODELS", "").split(","))
@@ -118,7 +150,9 @@ def save_state(st):
 
 
 class Lock:
-    """One agent at a time (the timer, the delayed self-test check and smartd can overlap)."""
+    """EN: One agent at a time (the timer, the delayed self-test check and smartd can overlap).
+    RU: Один агент за раз (таймер, отложенная проверка самотеста и smartd могут пересечься).
+    """
 
     def __init__(self, wait_s):
         self.wait_s = wait_s
@@ -142,7 +176,7 @@ class Lock:
         self.f.close()
 
 
-# --- system and disks -----------------------------------------------------------------------------------------
+# --- system and disks · система и диски ---
 def run(cmd, timeout=90):
     try:
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -160,7 +194,9 @@ def read(path, default=""):
 
 
 def boot():
-    """(boot_id, boot time, uptime in seconds)"""
+    """EN: (boot_id, boot time, uptime in seconds)
+    RU: (boot_id, время включения, время работы в секундах)
+    """
     up = float(read("/proc/uptime", "0").split()[0] or 0)
     return read("/proc/sys/kernel/random/boot_id"), time.time() - up, int(up)
 
@@ -183,7 +219,9 @@ def host_info():
 
 
 def list_disks():
-    """Physical disks without USB, zram, loop, optical (RAID arrays and partitions are not disks)."""
+    """EN: Physical disks without USB, zram, loop, optical (RAID arrays and partitions are not disks).
+    RU: Физические диски без USB, zram, loop и оптических (RAID-массивы и разделы дисками не считаются).
+    """
     r = run(["lsblk", "-J", "-d", "-o", "NAME,TYPE,TRAN"], timeout=20)
     if not r or r.returncode:
         return []
@@ -196,7 +234,9 @@ def list_disks():
 
 
 def smart(dev):
-    """smartctl -x JSON. -n standby,0: a sleeping disk is not woken, smartctl exits without touching it."""
+    """EN: smartctl -x JSON. -n standby,0: a sleeping disk is not woken, smartctl exits without touching it.
+    RU: JSON от smartctl -x. -n standby,0: спящий диск не будится, smartctl выходит, не трогая его.
+    """
     r = run([SMARTCTL, "--json=c", "-x", "-n", "standby,0", f"/dev/{dev}"], timeout=120)
     if not r or not r.stdout.strip():
         return None
@@ -245,7 +285,9 @@ def supports_selftest(j):
 
 
 def broken_logs(model, conf):
-    """The model is on the list of disks with broken logs (part of the name, any case)."""
+    """EN: The model is on the list of disks with broken logs (part of the name, any case).
+    RU: Модель есть в списке дисков с испорченными журналами (часть имени, регистр не важен).
+    """
     return any(m in str(model or "").lower() for m in conf.broken_logs)
 
 
@@ -261,17 +303,20 @@ def latest_log_entry(j):
     if t:
         e = t[0]
         code = _get(e, "self_test_result", "value")
-        # NVMe result codes 1-4 = aborted (command, reset, namespace removal, format): not a disk failure
+        # EN: NVMe result codes 1-4 = aborted (command, reset, namespace removal, format): not a disk failure
+        # RU: коды результата NVMe 1-4 = прерван (командой, сбросом, удалением пространства имён, форматированием): это не отказ диска
         return {"type": _get(e, "self_test_code", "string"), "status": _get(e, "self_test_result", "string"),
                 "passed": True if code == 0 else (None if code in (1, 2, 3, 4) else False),
                 "lifetime_hours": e.get("power_on_hours")}
     return None
 
 
-# --- self-test ------------------------------------------------------------------------------------------------
+# --- self-test · самотест ---
 def selftest_due(st, now, conf, uptime=None):
-    # If the PC was booted after the last self-test, the period is shorter by the grace (a quarter at most):
-    # switched on at 10:00 yesterday and at 9:00 today, the test still runs right after boot.
+    # EN: If the PC was booted after the last self-test, the period is shorter by the grace (a quarter at most):
+    #   switched on at 10:00 yesterday and at 9:00 today, the test still runs right after boot.
+    # RU: Если ПК включили после последнего самотеста, срок короче на этот запас (не больше четверти):
+    #   вчера включили в 10:00, сегодня в 9:00 - тест всё равно пройдёт сразу после включения.
     need = conf.selftest_days * 86400
     last = float(st.get("last_selftest_at") or 0)
     if uptime is not None and now - uptime > last:
@@ -280,7 +325,9 @@ def selftest_due(st, now, conf, uptime=None):
 
 
 def schedule_check(seconds):
-    """Separate self-test result check in N seconds (instead of waiting for the next tick in 10 min)."""
+    """EN: Separate self-test result check in N seconds (instead of waiting for the next tick in 10 min).
+    RU: Отдельная проверка итога самотеста через N секунд (чтобы не ждать следующего tick 10 минут).
+    """
     r = run(["systemd-run", "--quiet", f"--unit=hdd-agent-check-{int(time.time())}",
              f"--on-active={int(seconds)}s", "--timer-property=AccuracySec=5s", SELF, "tick"], timeout=20)
     if not r or r.returncode:
@@ -311,7 +358,9 @@ def start_selftest(disks, conf, st, now, boot_id, kind="short"):
                 mins.append(short_minutes(j) if kind == "short" else 120)
             else:
                 skipped.append({"dev": dev, "reason": "failed to start"})
-    st["last_selftest_at"] = now          # even if none started: do not retry every 10 minutes
+    # EN: even if none started: do not retry every 10 minutes
+    # RU: даже если ни один не запущен: не повторять каждые 10 минут
+    st["last_selftest_at"] = now
     if not started and not skipped:
         return None
     minutes = max(mins or [2])
@@ -338,7 +387,8 @@ def selftest_results(pend, disks, running):
             continue
         e = latest_log_entry(j)
         h0 = (pend.get("start_hours") or {}).get(dev)
-        # older disks keep a 16-bit hour counter in the self-test log (wraps after 65535 h): compare modulo 65536
+        # EN: older disks keep a 16-bit hour counter in the self-test log (wraps after 65535 h): compare modulo 65536
+        # RU: старые диски ведут в журнале самотестов 16-битный счётчик часов (после 65535 ч он идёт с нуля): сравниваем по модулю 65536
         fresh = (e is not None and e.get("lifetime_hours") is not None and h0 is not None
                  and (e["lifetime_hours"] - h0) % 65536 < 48)
         if not fresh:
@@ -350,9 +400,11 @@ def selftest_results(pend, disks, running):
     return out
 
 
-# --- kernel log ---------------------------------------------------------------------------------------------
+# --- kernel log · журнал ядра ---
 def kernel_errors(st):
-    """Disk errors in the kernel log since the previous tick. The first run only stores the journal cursor."""
+    """EN: Disk errors in the kernel log since the previous tick. The first run only stores the journal cursor.
+    RU: Ошибки дисков в журнале ядра с прошлого tick. Первый запуск только запоминает курсор журнала.
+    """
     cur = st.get("kernel_cursor")
     cmd = ["journalctl", "-k", "-b", "--no-pager", "-o", "short-iso", "--show-cursor"]
     if cur:
@@ -374,7 +426,9 @@ def kernel_errors(st):
             continue
         total += 1
         dev = m.group("d1") or m.group("d2") or m.group("d3") or m.group("ata") or m.group("nv") or "?"
-        dev = re.sub(r"\d+$", "", dev) if re.match(r"^sd[a-z]+\d+$", dev) else dev    # sda1 -> sda
+        # EN: partition -> disk: sda1 -> sda
+        # RU: раздел -> диск
+        dev = re.sub(r"\d+$", "", dev) if re.match(r"^sd[a-z]+\d+$", dev) else dev
         by_dev[dev] = by_dev.get(dev, 0) + 1
         if len(sample) < 5:
             sample.append(ln[:200])
@@ -383,7 +437,7 @@ def kernel_errors(st):
     return {"type": "kernel_io", "total": total, "by_dev": by_dev, "sample": sample}
 
 
-# --- spool and delivery -------------------------------------------------------------------------------------
+# --- spool and delivery · очередь и доставка ---
 def spool_write(payload):
     os.makedirs(SPOOL_DIR, mode=0o700, exist_ok=True)
     name = f"{time.time_ns()}-{payload['kind']}.json.gz"
@@ -403,7 +457,9 @@ def spool_files():
 
 
 def spool_trim():
-    """The spool does not grow forever: when full, the oldest plain snapshots are dropped (events are kept)."""
+    """EN: The spool does not grow forever: when full, the oldest plain snapshots are dropped (events are kept).
+    RU: Очередь не растёт бесконечно: когда она полна, удаляются самые старые обычные снимки (события остаются).
+    """
     files = spool_files()
     size = sum(os.path.getsize(os.path.join(SPOOL_DIR, f)) for f in files)
     ticks = [f for f in files if f.endswith("-tick.json.gz")]
@@ -420,7 +476,9 @@ def spool_trim():
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Redirects are not followed: the PC key would go to another address and the report would be lost."""
+    """EN: Redirects are not followed: the PC key would go to another address and the report would be lost.
+    RU: Перенаправления не выполняются: ключ ПК ушёл бы на другой адрес, а отчёт потерялся бы.
+    """
     def redirect_request(self, *args):
         return None
 
@@ -443,7 +501,9 @@ def post(conf, body):
 
 
 def flush(conf, st):
-    """Send the spool. Returns the summary {sent, rejected, left, err} for the last log line."""
+    """EN: Send the spool. Returns the summary {sent, rejected, left, err} for the last log line.
+    RU: Отправить очередь. Возвращает сводку {sent, rejected, left, err} для последней строки журнала.
+    """
     res = {"sent": 0, "rejected": 0, "left": 0, "err": ""}
     if not conf.ready():
         log(f"HDD_URL, HDD_HOST or HDD_TOKEN missing in {CONF}: reports stay in the spool")
@@ -466,7 +526,9 @@ def flush(conf, st):
             sent += 1
             continue
         st["last_error"] = {"at": time.time(), "code": code, "msg": msg}
-        if code in (400, 413, 415, 422):          # the report itself is bad: do not get stuck on it
+        # EN: the report itself is bad: do not get stuck on it
+        # RU: плох сам отчёт: не застревать на нём
+        if code in (400, 413, 415, 422):
             os.makedirs(os.path.join(SPOOL_DIR, "rejected"), mode=0o700, exist_ok=True)
             os.replace(p, os.path.join(SPOOL_DIR, "rejected", f))
             rej = sorted(os.listdir(os.path.join(SPOOL_DIR, "rejected")))
@@ -487,7 +549,9 @@ def flush(conf, st):
 
 
 def sent_summary(conf, res):
-    """The delivery in one phrase: how many reports went where, what is left and when it goes."""
+    """EN: The delivery in one phrase: how many reports went where, what is left and when it goes.
+    RU: Доставка одной фразой: сколько отчётов куда ушло, что осталось и когда уйдёт.
+    """
     where = urllib.parse.urlsplit(conf.url).hostname or "the server"
     out = f"sent {res['sent']} to {where}"
     if res["rejected"]:
@@ -501,7 +565,7 @@ def sent_summary(conf, res):
     return out
 
 
-# --- commands -------------------------------------------------------------------------------------------------
+# --- commands · команды ---
 def payload(conf, kind, boot_id, booted_at, uptime, new_boot, disks, events):
     p = {"v": 1, "id": str(uuid.uuid4()), "host": conf.host, "agent": VERSION, "kind": kind,
          "collected_at": time.time(),
@@ -530,9 +594,10 @@ def cmd_tick(conf, force_selftest=False):
         if pend:
             running = [d for d in pend["disks"] if disks.get(d) is not None and is_running(disks[d])]
             if running and now < pend["deadline"] and pend.get("boot_id") == boot_id:
-                pass                                # still running: result on the next check
+                pass  # still running: result on the next check · ещё идёт: итог при следующей проверке
             else:
-                # next_at: when the next self-test is due (shown by servers 1.4.0+, older ones ignore the field)
+                # EN: next_at: when the next self-test is due (shown by servers 1.4.0+, older ones ignore the field)
+                # RU: next_at: когда следующий самотест (показывают серверы 1.4.0+, более старые это поле не замечают)
                 nxt = float(st.get("last_selftest_at") or pend["started_at"]) + conf.selftest_days * 86400
                 events.append({"type": "selftest_done", "kind": pend["kind"], "started_at": pend["started_at"],
                                "results": selftest_results(pend, disks, running), "next_at": nxt})
@@ -561,7 +626,8 @@ def cmd_smartd(conf):
     e = os.environ.get
     ev = {"type": "smartd", "device": e("SMARTD_DEVICESTRING") or e("SMARTD_DEVICE") or "?",
           "failtype": e("SMARTD_FAILTYPE") or "?", "message": e("SMARTD_FULLMESSAGE") or e("SMARTD_MESSAGE") or ""}
-    # smartd reads the same logs: on a disk with broken logs these two events are garbage
+    # EN: smartd reads the same logs: on a disk with broken logs these two events are garbage
+    # RU: smartd читает те же журналы: на диске с испорченными журналами эти два события - мусор
     if ev["failtype"] in ("ErrorCount", "SelfTest") and broken_logs(e("SMARTD_DEVICEINFO"), conf):
         log(f"smartd-event: {ev['device']} {ev['failtype']} - ignored, the disk firmware returns broken logs")
         return
@@ -612,10 +678,18 @@ def cmd_print():
               f"{'  self-test running' if is_running(j) else ''}")
 
 
-# the first log line of a run: what it does
+# the first log line of a run: what it does · первая строка журнала при запуске: что он делает
 MODES = {"tick": "SMART snapshot of every disk, send the spool", "selftest-now": "self-test now, SMART snapshot, send",
          "smartd-event": "smartd event: spool it and send it", "flush": "send the spool",
          "print": "table of the disks, nothing is sent"}
+
+
+def usage():
+    """EN: The help from the docstring at the top of the file, one language (by the system locale).
+    RU: Справка из docstring в начале файла, один язык (по локали системы).
+    """
+    lang = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
+    return __doc__.split("\nRU: ")[lang.startswith("ru")].removeprefix("EN: ")
 
 
 def main(argv):
@@ -649,7 +723,7 @@ def main(argv):
                 save_state(st)
             log(f"flush: {sent_summary(conf, res)}")
         else:
-            print(__doc__, file=sys.stderr)
+            print(usage(), file=sys.stderr)
             return 2
     except TimeoutError as e:
         log(str(e))

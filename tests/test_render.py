@@ -5,10 +5,12 @@ from hddstats import __version__, texts
 from hddstats.analyze import Event
 from hddstats.render import Renderer
 
-NOW = datetime(2026, 12, 21, 1, 17, tzinfo=timezone.utc)      # Monday 01:17 UTC
+NOW = datetime(2026, 12, 21, 1, 17, tzinfo=timezone.utc)      # Monday 01:17 UTC · понедельник, 01:17 UTC
 R = Renderer("UTC")
-R4 = Renderer("Asia/Dubai")                                   # UTC+4, no DST
-SIGN = f"desktop-hdd-stats {__version__}"                     # the footer starts with the service and its version
+R4 = Renderer("Asia/Dubai")                                   # UTC+4, no DST · UTC+4, без летнего времени
+# EN: the footer starts with the service and its version
+# RU: подпись начинается с сервиса и его версии
+SIGN = f"desktop-hdd-stats {__version__}"
 
 
 class RenderTest(unittest.TestCase):
@@ -45,9 +47,11 @@ class RenderTest(unittest.TestCase):
         rows = [("✅", "sda x", None), ("❌", "sdb <y>", "Completed: read failure")]
         t = R.selftest_done("desktop-2", "short", rows, NOW - timedelta(hours=3), NOW)
         self.assertIn("issues: 1 of 2", t)
-        self.assertIn("sdb &lt;y&gt;", t)                    # HTML escaped
+        self.assertIn("sdb &lt;y&gt;", t)                    # HTML escaped · HTML экранирован
         self.assertIn("   └ Completed: read failure", t)
-        self.assertTrue(t.startswith("🕓 <i>collected Sun 20.12 22:17, delivered late</i>"))   # previous day
+        # EN: previous day
+        # RU: предыдущий день
+        self.assertTrue(t.startswith("🕓 <i>collected Sun 20.12 22:17, delivered late</i>"))
 
     def test_selftest_started(self):
         t = R.selftest_started("desktop-1", "short", NOW, 2, 5, ["sda", "sdb"], [("nvme0n1", "excluded (NVMe)")], NOW)
@@ -83,7 +87,7 @@ class RenderTest(unittest.TestCase):
                                      "⚠️ <b>SMART: короткий самотест — замечаний: 1 из 2</b>"))
         t = R.selftest_started("h", "short", NOW, 2, 5, ["sda"], [("nvme0n1", "excluded (NVMe)")], NOW)
         self.assertIn("▶️ <b>SMART: короткий самотест идёт</b>", t)
-        self.assertIn("⏭ nvme0n1 — исключён (NVMe)", t)   # agent reason translated
+        self.assertIn("⏭ nvme0n1 — исключён (NVMe)", t)   # agent reason translated · причина от агента переведена
 
     def test_unknown_language_rejected(self):
         with self.assertRaises(ValueError):

@@ -1,14 +1,25 @@
-"""Validate and parse an agent report (body of POST /api/v1/report).
+"""EN: Validate and parse an agent report (body of POST /api/v1/report).
 
-Format (v1), JSON, usually gzip (Content-Encoding: gzip):
-{
-  "v": 1, "id": "<uuid4>", "host": "desktop-1", "agent": "1.0.0",
-  "kind": "tick" | "smartd",
-  "collected_at": 1766400000.0,                          # unix time of collection on the PC
-  "boot": {"id": "<uuid>", "booted_at": <unix>, "uptime_s": 600, "new": true, "info": {...}},
-  "disks": [{"dev": "sda", "smartctl": {...smartctl -x JSON...}}],   # for tick: every disk of the PC
-  "events": [{"type": "selftest_started" | "selftest_done" | "smartd" | "kernel_io", ...}]
-}
+   Format (v1), JSON, usually gzip (Content-Encoding: gzip):
+   {
+     "v": 1, "id": "<uuid4>", "host": "desktop-1", "agent": "1.0.0",
+     "kind": "tick" | "smartd",
+     "collected_at": 1766400000.0,                          # unix time of collection on the PC
+     "boot": {"id": "<uuid>", "booted_at": <unix>, "uptime_s": 600, "new": true, "info": {...}},
+     "disks": [{"dev": "sda", "smartctl": {...smartctl -x JSON...}}],   # for tick: every disk of the PC
+     "events": [{"type": "selftest_started" | "selftest_done" | "smartd" | "kernel_io", ...}]
+   }
+RU: Проверка и разбор отчёта агента (тело POST /api/v1/report).
+
+   Формат (v1), JSON, обычно gzip (Content-Encoding: gzip):
+   {
+     "v": 1, "id": "<uuid4>", "host": "desktop-1", "agent": "1.0.0",
+     "kind": "tick" | "smartd",
+     "collected_at": 1766400000.0,                          # время сбора на ПК, unix
+     "boot": {"id": "<uuid>", "booted_at": <unix>, "uptime_s": 600, "new": true, "info": {...}},
+     "disks": [{"dev": "sda", "smartctl": {...JSON от smartctl -x...}}],   # для tick: все диски ПК
+     "events": [{"type": "selftest_started" | "selftest_done" | "smartd" | "kernel_io", ...}]
+   }
 """
 from __future__ import annotations
 
@@ -19,12 +30,12 @@ import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-MAX_BODY = 2 << 20          # compressed body, bytes
-MAX_JSON = 24 << 20         # after decompression (gzip bomb guard)
+MAX_BODY = 2 << 20          # compressed body, bytes · сжатое тело, байты
+MAX_JSON = 24 << 20         # after decompression (gzip bomb guard) · после распаковки (защита от gzip-бомбы)
 MAX_DISKS = 64
 MAX_EVENTS = 16
-MAX_AGE = timedelta(days=45)        # the PC spool never keeps reports longer
-MAX_AHEAD = timedelta(minutes=15)   # PC clocks may run a little fast
+MAX_AGE = timedelta(days=45)        # the PC spool never keeps reports longer · очередь на ПК не хранит отчёты дольше
+MAX_AHEAD = timedelta(minutes=15)   # PC clocks may run a little fast · часы ПК могут немного спешить
 
 KINDS = ("tick", "smartd")
 EVENT_TYPES = ("selftest_started", "selftest_done", "smartd", "kernel_io")
@@ -61,7 +72,8 @@ def decode_body(body: bytes, encoding: str | None) -> dict:
         raise BadReport(413, "body too large")
     enc = (encoding or "").strip().lower()
     if enc == "gzip":
-        # decompress at most MAX_JSON + 1 bytes: a small body must not expand into gigabytes in memory
+        # EN: decompress at most MAX_JSON + 1 bytes: a small body must not expand into gigabytes in memory
+        # RU: распаковать не больше MAX_JSON + 1 байт: маленькое тело не должно развернуться в гигабайты памяти
         d = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
         try:
             raw = d.decompress(body, MAX_JSON + 1)
@@ -118,7 +130,8 @@ def parse_report(data: dict, now: datetime, size: int) -> Report:
         except ValueError:
             raise BadReport(400, "boot.id: expected a UUID") from None
         if boot.get("booted_at") is not None:
-            # boot time can be older than the spool window by any amount: check the type only
+            # EN: boot time can be older than the spool window by any amount: check the type only
+            # RU: время включения может быть старше окна очереди на сколько угодно: проверяем только тип
             bv = boot["booted_at"]
             if isinstance(bv, bool) or not isinstance(bv, (int, float)):
                 raise BadReport(400, "boot.booted_at: expected unix time")

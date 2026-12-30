@@ -1,8 +1,13 @@
-"""Telegram message texts (HTML).
+"""EN: Telegram message texts (HTML).
 
-A disk row looks like "sda WD10EZEX-00WN4A0   1T 29° 4.4k h"; the footer is italic
-"desktop-hdd-stats 1.4.0 · host · tag · HH:MM" (service and version first). The first line of an alert names the PC,
-a "👉 what to do" line comes before the footer. Words come from texts.py in the configured language.
+   A disk row looks like "sda WD10EZEX-00WN4A0   1T 29° 4.4k h"; the footer is italic
+   "desktop-hdd-stats 1.4.0 · host · tag · HH:MM" (service and version first). The first line of an alert names the PC,
+   a "👉 what to do" line comes before the footer. Words come from texts.py in the configured language.
+RU: Тексты сообщений Telegram (HTML).
+
+   Строка диска выглядит так: "sda WD10EZEX-00WN4A0   1T 29° 4.4k h"; подпись курсивом
+   "desktop-hdd-stats 1.4.0 · хост · метка · ЧЧ:ММ" (сначала сервис и версия). Первая строка алерта называет ПК,
+   перед подписью идёт строка "👉 что делать". Слова берутся из texts.py на выбранном языке.
 """
 from __future__ import annotations
 
@@ -16,8 +21,11 @@ from .analyze import Event, short_model
 from .texts import t
 
 SERVICE = "desktop-hdd-stats"
-SIGN = f"{SERVICE} {__version__}"           # the footer, and the service name for the alert gateway
-# what to do about a smartd event (SMARTD_FAILTYPE): texts key; an unknown type -> "todo_smartd"
+# EN: the footer, and the service name for the alert gateway
+# RU: подпись и имя сервиса для шлюза алертов
+SIGN = f"{SERVICE} {__version__}"
+# EN: what to do about a smartd event (SMARTD_FAILTYPE): texts key; an unknown type -> "todo_smartd"
+# RU: что делать с событием smartd (SMARTD_FAILTYPE): ключ текста; неизвестный вид -> "todo_smartd"
 SMARTD_TODO = {"Health": "todo_replace", "FailedHealthCheck": "todo_replace", "CurrentPendingSector": "todo_copy",
                "OfflineUncorrectableSector": "todo_copy", "SelfTest": "todo_copy", "ErrorCount": "todo_xerror",
                "Usage": "todo_watch", "Temperature": "todo_cool"}
@@ -38,7 +46,7 @@ class Renderer:
     def __init__(self, tz: str = "UTC"):
         self.tz = ZoneInfo(tz)
 
-    # --- time ------------------------------------------------------------------------------------------------
+    # --- time · время ---
     def local(self, when: datetime) -> datetime:
         return when.astimezone(self.tz)
 
@@ -50,7 +58,9 @@ class Renderer:
         return f"{texts.weekday(when.weekday())} {when:%d.%m %H:%M}"
 
     def till(self, a: datetime, b: datetime) -> str:
-        """End of an interval: time only if on the same day, otherwise weekday, date and time."""
+        """EN: End of an interval: time only if on the same day, otherwise weekday, date and time.
+        RU: Конец промежутка: только время, если это тот же день, иначе день недели, дата и время.
+        """
         return self.hm(b) if self.local(a).date() == self.local(b).date() else self.day_hm(b)
 
     def foot(self, host: str, tag: str, when: datetime) -> str:
@@ -58,12 +68,16 @@ class Renderer:
 
     @staticmethod
     def online(host: str) -> str:
-        """The line above the footer of self-test messages: the PC is up and reporting."""
+        """EN: The line above the footer of self-test messages: the PC is up and reporting.
+        RU: Строка над подписью в сообщениях о самотесте: ПК включён и шлёт отчёты.
+        """
         return t("pc_online", host=esc(host)) + "\n"
 
     @staticmethod
     def todo(items) -> str:
-        """The "👉 what to do" line from the hints of the events (each hint once, at most three); none -> ""."""
+        """EN: The "👉 what to do" line from the hints of the events (each hint once, at most three); none -> "".
+        RU: Строка "👉 что делать" из подсказок событий (каждая один раз, не больше трёх); подсказок нет -> "".
+        """
         out: list[str] = []
         for x in items:
             if x and x not in out:
@@ -75,10 +89,12 @@ class Renderer:
             return ""
         return t("late", when=self.day_hm(collected)) + "\n"
 
-    # --- disk row ----------------------------------------------------------------------------------------------
+    # --- disk row · строка диска ---
     @staticmethod
     def size(b: int | None) -> str:
-        """Capacity as printed on the box (SI, whole number): 1T, 4T, 512G, 320G."""
+        """EN: Capacity as printed on the box (SI, whole number): 1T, 4T, 512G, 320G.
+        RU: Объём, как на коробке (СИ, целое число): 1T, 4T, 512G, 320G.
+        """
         if not b:
             return "?"
         for unit, mul in (("P", 10**15), ("T", 10**12), ("G", 10**9), ("M", 10**6)):
@@ -88,7 +104,9 @@ class Renderer:
 
     @classmethod
     def row(cls, d: dict) -> str:
-        """d is a disks row (device, model, size_bytes, temperature, power_on_hours, realloc, ...)."""
+        """EN: d is a disks row (device, model, size_bytes, temperature, power_on_hours, realloc, ...).
+        RU: d - строка disks (device, model, size_bytes, temperature, power_on_hours, realloc, ...).
+        """
         extra = ""
         for f in ROW_COUNTERS:
             if (d.get(f) or 0) > 0:
@@ -106,7 +124,7 @@ class Renderer:
     def row_has_problem(d: dict) -> bool:
         return any((d.get(f) or 0) > 0 for f in ROW_COUNTERS)
 
-    # --- messages ----------------------------------------------------------------------------------------------
+    # --- messages · сообщения ---
     def selftest_started(self, host: str, kind: str, started: datetime, minutes: int, report_in: int,
                          disks: list[str], skipped: list[tuple[str, str]], now: datetime) -> str:
         end = started + timedelta(minutes=minutes)
@@ -121,7 +139,9 @@ class Renderer:
 
     def selftest_done(self, host: str, kind: str, rows: list[tuple[str, str, str | None]], collected: datetime,
                       now: datetime, next_at: datetime | None = None) -> str:
-        """rows: (icon ✅/⚠️/❌/⏳/❓/➖, disk row, note or None). next_at: the next self-test (sent by agents 1.4.0+)."""
+        """EN: rows: (icon ✅/⚠️/❌/⏳/❓/➖, disk row, note or None). next_at: the next self-test (sent by agents 1.4.0+).
+        RU: rows: (значок ✅/⚠️/❌/⏳/❓/➖, строка диска, примечание или None). next_at: следующий самотест (шлют агенты 1.4.0+).
+        """
         total = sum(1 for icon, _, _ in rows if icon != "➖")
         bad = sum(1 for icon, _, _ in rows if icon not in ("✅", "➖"))
         if bad == 0:
@@ -148,7 +168,9 @@ class Renderer:
                 + self.todo(e.todo for e in events) + self.foot(host, "smart-alert", now))
 
     def disk_changes(self, host: str, events: list[Event], collected: datetime, now: datetime) -> str:
-        """New, missing or moved disk."""
+        """EN: New, missing or moved disk.
+        RU: Новый, пропавший или переставленный диск.
+        """
         lines = [esc(e.message) for e in events]
         todo = self.todo(t("todo_cable_power") if e.kind == "disk_missing" else "" for e in events)
         return (self.late(collected, now) + t("disk_changes") + f" · {esc(host)}\n" + "\n".join(lines) + "\n"
@@ -162,7 +184,9 @@ class Renderer:
 
     def kernel_errors(self, host: str, total: int, by_dev: dict[str, int], sample: list[str],
                       collected: datetime, now: datetime, quiet: timedelta | None = None) -> str:
-        """quiet: no second kernel message for this PC within this time (said in the message)."""
+        """EN: quiet: no second kernel message for this PC within this time (said in the message).
+        RU: quiet: второго сообщения о ядре для этого ПК не будет в течение этого времени (об этом сказано в сообщении).
+        """
         devs = ", ".join(f"{esc(k)} ×{v}" for k, v in sorted(by_dev.items(), key=lambda kv: -kv[1])[:8])
         lines = [t("kernel_errors", total=total) + f" · {esc(host)}"]
         if devs:
@@ -183,5 +207,7 @@ class Renderer:
         return txt + "\n" + self.foot(host, "new-host", now)
 
     def test_message(self, now: datetime, host: str | None = None) -> str:
-        """Footer host is the server's own hostname (inside a container: the container hostname)."""
+        """EN: Footer host is the server's own hostname (inside a container: the container hostname).
+        RU: Хост в подписи - имя самого сервера (внутри контейнера: имя контейнера).
+        """
         return t("test_message", service=SERVICE) + "\n" + self.foot(host or socket.gethostname(), "send-test", now)

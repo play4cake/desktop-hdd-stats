@@ -1,7 +1,12 @@
-"""One version for the server and the agent, --version, the agent log lines, the message texts (the PC in the first
-line, the disk with the tail of its serial number, old → new (+N), "👉 what to do", the next self-test) and the
-footer "desktop-hdd-stats X.Y.Z · PC". Reports of agent 1.4.0 keep format v1: older servers take them too, they
-just ignore the new field next_at."""
+"""EN: One version for the server and the agent, --version, the agent log lines, the message texts (the PC in the first
+   line, the disk with the tail of its serial number, old → new (+N), "👉 what to do", the next self-test) and the
+   footer "desktop-hdd-stats X.Y.Z · PC". Reports of agent 1.4.0 keep format v1: older servers take them too, they
+   just ignore the new field next_at.
+RU: Одна версия у сервера и агента, --version, строки журнала агента, тексты сообщений (ПК в первой строке,
+   диск с концом серийного номера, было → стало (+N), "👉 что делать", следующий самотест) и подпись
+   "desktop-hdd-stats X.Y.Z · ПК". Отчёты агента 1.4.0 остаются в формате v1: более старые серверы их тоже принимают,
+   просто не замечают новое поле next_at.
+"""
 import contextlib
 import copy
 import io
@@ -18,11 +23,13 @@ from hddstats.render import Renderer
 from hddstats.report import parse_report
 from hddstats.smart import parse
 
-from . import test_agent      # as a module: otherwise unittest would collect AgentTest a second time
+# EN: as a module: otherwise unittest would collect AgentTest a second time
+# RU: модулем: иначе unittest собрал бы AgentTest второй раз
+from . import test_agent
 from .helpers import ROOT, sample, with_attr, with_temp
 from .test_analyze import state
 
-NOW = datetime(2026, 12, 21, 1, 17, tzinfo=timezone.utc)      # Monday 01:17 UTC
+NOW = datetime(2026, 12, 21, 1, 17, tzinfo=timezone.utc)      # Monday 01:17 UTC · понедельник, 01:17 UTC
 R = Renderer("UTC")
 SIGN = f"desktop-hdd-stats {__version__}"
 AGENT = str(ROOT / "agent" / "hdd-agent")
@@ -54,7 +61,9 @@ class OneVersionTest(unittest.TestCase):
 
 
 class AgentLogTest(unittest.TestCase):
-    """Agent log: every line has the version; the first one is the command, the last one the summary."""
+    """EN: Agent log: every line has the version; the first one is the command, the last one the summary.
+    RU: Журнал агента: в каждой строке версия; первая строка - команда, последняя - сводка.
+    """
     _A = test_agent.AgentTest
     setUp, tearDown, fake_run, conf = _A.setUp, _A.tearDown, _A.fake_run, _A.conf
 
@@ -82,7 +91,9 @@ class AgentLogTest(unittest.TestCase):
     def test_first_line_is_mode(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            self.a.main(["tick"])             # not root: "must run as root"; root (the image build): a tick on stubs
+            # EN: not root: "must run as root"; root (the image build): a tick on stubs
+            # RU: не root: "must run as root"; root (сборка образа): tick на заглушках
+            self.a.main(["tick"])
         self.assertEqual(err.getvalue().splitlines()[0],
                          f"hdd-agent {__version__}: tick: SMART snapshot of every disk, send the spool")
 
@@ -93,7 +104,7 @@ class AgentLogTest(unittest.TestCase):
         self.assertTrue(out.getvalue().startswith(f"hdd-agent {__version__}; PC: desktop-test"))
 
     def test_selftest_done_next_at_and_server_accepts(self):
-        self.tick()                                                  # the self-test starts
+        self.tick()                                                  # the self-test starts · самотест запускается
         done = sample("ata-wd-1t.json")
         done["ata_smart_self_test_log"]["extended"]["table"].insert(0, {
             "type": {"value": 1, "string": "Short offline"},
@@ -104,7 +115,8 @@ class AgentLogTest(unittest.TestCase):
         self.assertEqual(ev["type"], "selftest_done")
         st = self.a.load_state()
         self.assertAlmostEqual(ev["next_at"], st["last_selftest_at"] + 86400, places=3)
-        # reports of agent 1.4.0 are still format v1, the server takes them (agent = the project version)
+        # EN: reports of agent 1.4.0 are still format v1, the server takes them (agent = the project version)
+        # RU: отчёты агента 1.4.0 всё ещё в формате v1, сервер их принимает (agent = версия проекта)
         now = datetime.now(timezone.utc)
         for p in self.posted:
             rep = parse_report(copy.deepcopy(p), now, 1000)
@@ -112,7 +124,9 @@ class AgentLogTest(unittest.TestCase):
 
 
 class MessagesTest(unittest.TestCase):
-    """The PC in the first line; the disk with the tail of its serial; old → new (+N); 👉 what to do; the footer."""
+    """EN: The PC in the first line; the disk with the tail of its serial; old → new (+N); 👉 what to do; the footer.
+    RU: ПК в первой строке; диск с концом серийного номера; было → стало (+N); 👉 что делать; подпись.
+    """
 
     def setUp(self):
         texts.set_lang("en")
@@ -156,7 +170,8 @@ class MessagesTest(unittest.TestCase):
         self.assertIn("\n👉 copy the important data off the disk", t)
         self.assertIn("\nnext self-test ~Mon 28.12 01:17\n", t)
         self.assertTrue(t.endswith(f"<i>{SIGN} · desktop-1 · short-report · 01:17</i>"))
-        # agents before 1.4.0 send no next_at: no such line, the rest as before
+        # EN: agents before 1.4.0 send no next_at: no such line, the rest as before
+        # RU: агенты до 1.4.0 не присылают next_at: такой строки нет, остальное как раньше
         t = R.selftest_done("desktop-1", "short", rows[:1], NOW, NOW)
         self.assertNotIn("next self-test", t)
         self.assertNotIn("👉", t)

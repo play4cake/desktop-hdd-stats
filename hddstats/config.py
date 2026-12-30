@@ -1,4 +1,6 @@
-"""Settings from the environment. Secrets come only from the environment, never from the image."""
+"""EN: Settings from the environment. Secrets come only from the environment, never from the image.
+RU: Настройки из окружения. Секреты берутся только из окружения, никогда из образа.
+"""
 from __future__ import annotations
 
 import os
@@ -26,30 +28,43 @@ class Config:
     pg_db: str
     pg_user: str
     pg_password: str
-    ingest_port: int            # POST /api/v1/report, put a TLS reverse proxy in front of it
-    status_port: int            # /health, /status, /metrics: keep it on an internal network
+    # EN: POST /api/v1/report, put a TLS reverse proxy in front of it
+    # RU: POST /api/v1/report, поставьте впереди обратный прокси с TLS
+    ingest_port: int
+    # EN: /health, /status, /metrics: keep it on an internal network
+    # RU: /health, /status, /metrics: держите во внутренней сети
+    status_port: int
     bind: str
     tg_token: str
     tg_chat: str
     tg_dry_run: bool
-    tv_url: str                 # optional alert gateway, POST ${TV_URL}/v1/send
+    tv_url: str  # optional alert gateway, POST ${TV_URL}/v1/send · необязательный шлюз алертов, POST ${TV_URL}/v1/send
     tv_token: str
-    tv_fallback_s: int          # gateway down longer than this -> straight to the bot
+    # EN: gateway down longer than this -> straight to the bot
+    # RU: шлюз недоступен дольше этого -> сразу боту
+    tv_fallback_s: int
     tz: str
     overheat_c: int
     overheat_clear_c: int
-    online_window_s: int        # a PC is "online" if its last report was collected within this window
-    rate_per_min: int           # reports per minute from one PC
+    # EN: a PC is "online" if its last report was collected within this window
+    # RU: ПК "в сети", если его последний отчёт собран в пределах этого окна
+    online_window_s: int
+    rate_per_min: int           # reports per minute from one PC · отчётов в минуту от одного ПК
     raw_days: int
     sample_days: int
     report_days: int
     notif_days: int
     ui_lang: str = "en"
-    # Header with the client address set by the reverse proxy (its rightmost value is used). While it is set,
-    # the ingest port must be reachable only through that proxy, or clients can forge the header.
-    # Empty = socket peer address (clients connect directly, no proxy).
+    # EN: Header with the client address set by the reverse proxy (its rightmost value is used). While it is set,
+    #   the ingest port must be reachable only through that proxy, or clients can forge the header.
+    #   Empty = socket peer address (clients connect directly, no proxy).
+    # RU: Заголовок с адресом клиента, который ставит обратный прокси (берётся самое правое значение). Пока он задан,
+    #   порт приёма должен быть доступен только через этот прокси, иначе клиенты смогут подделать заголовок.
+    #   Пусто = адрес другой стороны сокета (клиенты подключаются напрямую, без прокси).
     real_ip_header: str = "X-Forwarded-For"
-    grafana_role: str = "hddstats_grafana"   # read-only role, granted SELECT if it exists; empty = skip
+    # EN: read-only role, granted SELECT if it exists; empty = skip
+    # RU: роль только для чтения, получает SELECT, если существует; пусто = пропустить
+    grafana_role: str = "hddstats_grafana"
 
     @property
     def conninfo(self) -> str:

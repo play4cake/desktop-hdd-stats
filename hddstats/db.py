@@ -1,7 +1,11 @@
-"""PostgreSQL: schema, ingest of one report in one transaction, Telegram outbox, /metrics data, retention.
+"""EN: PostgreSQL: schema, ingest of one report in one transaction, Telegram outbox, /metrics data, retention.
 
-A report is stored completely or not at all (one transaction): the report, the PC boot, disk state, time
-series, self-test log, events and Telegram messages. Delivering the same report again (report_uid) changes nothing.
+   A report is stored completely or not at all (one transaction): the report, the PC boot, disk state, time
+   series, self-test log, events and Telegram messages. Delivering the same report again (report_uid) changes nothing.
+RU: PostgreSQL: схема, приём одного отчёта в одной транзакции, очередь Telegram, данные для /metrics, очистка.
+
+   Отчёт сохраняется целиком или не сохраняется вовсе (одна транзакция): сам отчёт, включение ПК, состояние дисков, ряды
+   значений, журнал самотестов, события и сообщения Telegram. Повторная доставка того же отчёта (report_uid) ничего не меняет.
 """
 from __future__ import annotations
 
@@ -25,8 +29,10 @@ from .texts import t
 
 log = logging.getLogger("hddstats")
 
-# Read-only role for Grafana (GRAFANA_ROLE). It is created outside the service; if it exists, every start
-# grants it SELECT. From hosts only the public columns: never token_sha256.
+# EN: Read-only role for Grafana (GRAFANA_ROLE). It is created outside the service; if it exists, every start
+#   grants it SELECT. From hosts only the public columns: never token_sha256.
+# RU: Роль только для чтения для Grafana (GRAFANA_ROLE). Создаётся вне сервиса; если она есть, каждый старт
+#   даёт ей SELECT. Из hosts только открытые столбцы: никогда не token_sha256.
 GRAFANA_TABLES = ("reports", "boots", "disks", "disk_samples", "attr_history", "selftests", "selftest_runs",
                   "events", "notifications", "raw_snapshots")
 HOST_PUBLIC_COLS = ("id", "name", "enabled", "created_at", "last_seen_at", "last_report_at", "agent_version", "info")
@@ -41,7 +47,9 @@ STATE_FIELDS = ("exit_status", "smart_passed", "temperature", "power_on_hours", 
                 "selftest_running", "selftest_remaining", "short_minutes", "extended_minutes")
 DISK_CHANGE_KINDS = ("new_disk", "disk_missing", "disk_back", "disk_moved")
 SMARTD_CRITICAL = ("Health", "FailedHealthCheck", "CurrentPendingSector", "OfflineUncorrectableSector")
-TG_DELETE_WINDOW = timedelta(hours=47)   # a bot cannot delete messages older than 48 h
+# EN: a bot cannot delete messages older than 48 h
+# RU: бот не может удалять сообщения старше 48 ч
+TG_DELETE_WINDOW = timedelta(hours=47)
 
 
 def token_hash(token: str) -> str:
@@ -67,8 +75,8 @@ class _Ctx:
     report_id: int
     rep: Report
     now: datetime
-    events: list[tuple[Event, int | None]] = field(default_factory=list)   # (event, disk_id)
-    notes: list[tuple[str, str | None, str]] = field(default_factory=list)  # (kind, grp, text)
+    events: list[tuple[Event, int | None]] = field(default_factory=list)   # (event, disk_id) · (событие, disk_id)
+    notes: list[tuple[str, str | None, str]] = field(default_factory=list)  # (kind, grp, text) · (вид, группа, текст)
 
 
 class Store:
@@ -84,7 +92,7 @@ class Store:
         return psycopg.connect(self.conninfo, row_factory=dict_row, connect_timeout=5,
                                application_name="desktop-hdd-stats")
 
-    # --- schema ----------------------------------------------------------------------------------------------
+    # --- schema · схема ---
     def migrate(self) -> None:
         ddl = resources.files("hddstats").joinpath("schema.sql").read_text(encoding="utf-8")
         with self.connect() as c:
@@ -106,7 +114,7 @@ class Store:
             log.warning("database unavailable: %s", type(e).__name__)
             return False
 
-    # --- PCs (agents) --------------------------------------------------------------------------------------
+    # --- PCs (agents) · ПК (агенты) ---
     def host_by_token(self, token: str) -> dict | None:
         with self.connect() as c:
             return c.execute("SELECT * FROM hosts WHERE token_sha256 = %s AND enabled", (token_hash(token),)).fetchone()
@@ -134,13 +142,15 @@ class Store:
                              "(SELECT count(*) FROM disks d WHERE d.host_id = hosts.id) AS disks "
                              "FROM hosts ORDER BY name").fetchall()
 
-    # --- report ingest ------------------------------------------------------------------------------------
+    # --- report ingest · приём отчёта ---
     def ingest(self, host: dict, rep: Report, now: datetime) -> IngestResult:
         snaps: list[tuple[DiskSnapshot, dict]] = []
         for dev, j in rep.disks:
             try:
                 snaps.append((parse(dev, j), j))
-            except Exception as e:  # broken JSON of one disk must not drop the whole report
+            # EN: broken JSON of one disk must not drop the whole report
+            # RU: испорченный JSON одного диска не должен ронять весь отчёт
+            except Exception as e:
                 log.warning("%s: could not parse SMART of %s: %s", rep.host, dev, type(e).__name__)
         with self.connect() as c, c.transaction():
             row = c.execute(
@@ -178,7 +188,8 @@ class Store:
             for e in rep.events:
                 self._agent_event(ctx, e, by_dev)
 
-            # disk events -> messages: changes of the disk set in one message, problems in another
+            # EN: disk events -> messages: changes of the disk set in one message, problems in another
+            # RU: события дисков -> сообщения: изменения состава дисков в одном сообщении, проблемы в другом
             if first_report and rep.kind == "tick":
                 rows = [self.r.row(d) for d in sorted(by_dev.values(), key=lambda d: d["device"] or "")]
                 ctx.notes.append(("new_host", None, self.r.new_host(rep.host, rep.boot_info, rows, now)))
@@ -202,7 +213,9 @@ class Store:
 
     def _disk(self, ctx: _Ctx, s: DiskSnapshot, j: dict, keep_raw: bool, first_report: bool) -> dict:
         c, host, rep = ctx.c, ctx.host, ctx.rep
-        key = s.key or f"{host['name']}|{s.dev}"     # no serial number: bind to the PC and the device name
+        # EN: no serial number: bind to the PC and the device name
+        # RU: нет серийного номера: привязка к ПК и имени устройства
+        key = s.key or f"{host['name']}|{s.dev}"
         prev = c.execute("SELECT * FROM disks WHERE disk_key = %s FOR UPDATE", (key,)).fetchone()
         stale = bool(prev and prev["last_data_at"] and rep.collected_at < prev["last_data_at"])
         events: list[Event] = []
@@ -236,7 +249,8 @@ class Store:
                 vals["last_data_at"] = rep.collected_at
                 vals["attrs"] = Jsonb({str(k): v for k, v in s.attrs.items()})
                 vals["raw"] = Jsonb(j)
-                # an empty log (or one dropped by the agent) clears the previous result
+                # EN: an empty log (or one dropped by the agent) clears the previous result
+                # RU: пустой журнал (или вырезанный агентом) сбрасывает прошлый итог
                 last = s.selftests[0] if s.selftests else None
                 vals.update(last_selftest_type=last and last.test_type, last_selftest_status=last and last.status,
                             last_selftest_passed=last and last.passed, last_selftest_hours=last and last.lifetime_hours)
@@ -281,8 +295,11 @@ class Store:
         return row
 
     def _missing(self, ctx: _Ctx, present: list[int]) -> None:
-        """Disks of this PC missing from the report. Reported on the second report in a row, not on a one-off
-        polling glitch."""
+        """EN: Disks of this PC missing from the report. Reported on the second report in a row, not on a one-off
+           polling glitch.
+        RU: Диски этого ПК, которых нет в отчёте. Сообщаем на втором отчёте подряд, а не при разовом
+           сбое опроса.
+        """
         rows = ctx.c.execute("SELECT * FROM disks WHERE host_id = %s AND NOT (id = ANY(%s)) FOR UPDATE",
                              (ctx.host["id"], present)).fetchall()
         for d in rows:
@@ -331,7 +348,8 @@ class Store:
                 elif state == "missing":
                     icon, note = "❓", t("note_missing")
                 elif passed is True:
-                    # the test passed, but the disk already has bad counters: not a clean result
+                    # EN: the test passed, but the disk already has bad counters: not a clean result
+                    # RU: тест пройден, но у диска уже есть плохие счётчики: это не чистый результат
                     icon, note = ("⚠️" if self.r.row_has_problem(d) else "✅"), None
                 elif passed is False:
                     icon, note = "❌", status or t("note_error")
@@ -339,7 +357,9 @@ class Store:
                     icon, note = "⚠️", status or t("note_aborted")
                 rows.append((icon, self.r.row(d), note))
                 results.append({"dev": dev, "state": state, "passed": passed, "status": status, "icon": icon})
-            total = sum(1 for r in rows if r[0] != "➖")      # ➖: a disk without self-tests, not an issue
+            # EN: ➖: a disk without self-tests, not an issue
+            # RU: ➖: диск без самотестов, это не замечание
+            total = sum(1 for r in rows if r[0] != "➖")
             bad = sum(1 for r in rows if r[0] not in ("✅", "➖"))
             c.execute("INSERT INTO selftest_runs (host_id, kind, started_at, finished_at, results, total, problems) "
                       "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (host_id, kind, started_at) DO UPDATE SET "
@@ -349,7 +369,8 @@ class Store:
             ctx.events.append((Event("selftest_done", "warning" if bad else "info",
                                      t("ev_selftest_done", kind=kind, ok=total - bad, total=total),
                                      {"results": results}), None))
-            # agents 1.4.0+ send next_at, the time of the next self-test (older agents do not: no "next" line)
+            # EN: agents 1.4.0+ send next_at, the time of the next self-test (older agents do not: no "next" line)
+            # RU: агенты 1.4.0+ присылают next_at, время следующего самотеста (более старые нет: строки "следующий" не будет)
             nxt = e.get("next_at")
             next_at = _ts(nxt, None) if isinstance(nxt, (int, float)) and not isinstance(nxt, bool) and 0 < nxt < 4e9 \
                 else None
@@ -375,10 +396,11 @@ class Store:
                 ctx.notes.append(("kernel_io", None, self.r.kernel_errors(rep.host, total, by, sample, rep.collected_at, now,
                                                                           self.kernel_notify_every)))
 
-    # --- Telegram outbox ---------------------------------------------------------------------------------
+    # --- Telegram outbox · очередь Telegram ---
     def outbox_next(self, now: datetime) -> dict | None:
         with self.connect() as c:
-            # the PC name goes to the alert gateway: the message is signed with the PC it is about
+            # EN: the PC name goes to the alert gateway: the message is signed with the PC it is about
+            # RU: имя ПК идёт в шлюз алертов: сообщение подписывается тем ПК, о котором оно
             return c.execute("SELECT n.*, h.name AS host_name FROM notifications n LEFT JOIN hosts h ON h.id = n.host_id "
                              "WHERE n.state = 'pending' AND n.next_try_at <= %s ORDER BY n.id LIMIT 1", (now,)).fetchone()
 
@@ -394,8 +416,11 @@ class Store:
                       (err[:300], next_try, give_up, nid))
 
     def outbox_to_delete(self, n: dict, now: datetime) -> list[dict]:
-        """After a self-test result: earlier messages of the same cycle ("running" and the previous result) that
-        can still be deleted."""
+        """EN: After a self-test result: earlier messages of the same cycle ("running" and the previous result) that
+           can still be deleted.
+        RU: После итога самотеста: прежние сообщения того же цикла ("идёт" и прошлый итог), которые
+           ещё можно удалить.
+        """
         if n["kind"] != "selftest_done" or not n["grp"]:
             return []
         with self.connect() as c:
@@ -407,7 +432,7 @@ class Store:
         with self.connect() as c:
             c.execute("UPDATE notifications SET state = 'deleted' WHERE id = %s", (nid,))
 
-    # --- /metrics and retention ---------------------------------------------------------------------------
+    # --- /metrics and retention · /metrics и очистка ---
     def metrics_data(self) -> dict:
         with self.connect() as c:
             return {

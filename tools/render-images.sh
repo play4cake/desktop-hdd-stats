@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# Renders docs/*.svg to PNG with headless Chrome (no network, local fonts only).
-# Usage: tools/render-images.sh   (needs google-chrome or chromium)
-# Animated SVGs (docs/terminal-agent.svg) are rendered with prefers-reduced-motion: the PNG shows the last frame.
-# docs/badges/*.svg are used as SVG and are not rendered.
+# EN: Renders docs/*.svg to PNG with headless Chrome (no network, local fonts only).
+#   Usage: tools/render-images.sh   (needs google-chrome or chromium)
+#   Animated SVGs (docs/terminal-agent.svg) are rendered with prefers-reduced-motion: the PNG shows the last frame.
+#   docs/badges/*.svg are used as SVG and are not rendered.
+# RU: Рисует PNG из docs/*.svg в Chrome без окна (без сети, только местные шрифты).
+#   Запуск: tools/render-images.sh   (нужен google-chrome или chromium)
+#   Анимированные SVG (docs/terminal-agent.svg) рисуются с prefers-reduced-motion: в PNG попадает последний кадр.
+#   docs/badges/*.svg используются как SVG и не рисуются.
 set -euo pipefail
 cd "$(dirname "$0")/../docs"
 CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"

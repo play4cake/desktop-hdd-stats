@@ -100,8 +100,10 @@ class ServiceTest(unittest.TestCase):
     def test_auth_bruteforce_blocked(self):
         for _ in range(20):
             self.call(token="wrong-token-0000000000", ip="9.9.9.9")
-        self.assertEqual(self.call(ip="9.9.9.9")[0], 429)          # even with a valid key, until the window passes
-        self.assertEqual(self.call(ip="8.8.8.8")[0], 200)          # another IP is not affected
+        # EN: even with a valid key, until the window passes
+        # RU: даже с верным ключом, пока окно не пройдёт
+        self.assertEqual(self.call(ip="9.9.9.9")[0], 429)
+        self.assertEqual(self.call(ip="8.8.8.8")[0], 200)          # another IP is not affected · другой IP не затронут
 
     def test_host_mismatch(self):
         code, _ = self.call(p=report(host="desktop-other"))
@@ -120,7 +122,9 @@ class ServiceTest(unittest.TestCase):
         self.store.outbox = [{"id": 1, "kind": "selftest_done", "grp": "g", "text": "result", "attempts": 0}]
         self.assertEqual(self.svc.process_outbox(), 1)
         self.assertEqual(self.store.sent, [(1, 101)])
-        self.assertEqual(self.svc.tg.deleted, [70])                # the previous message of the cycle is deleted
+        # EN: the previous message of the cycle is deleted
+        # RU: прошлое сообщение цикла удалено
+        self.assertEqual(self.svc.tg.deleted, [70])
         self.assertEqual(self.store.deleted, [7])
 
     def test_outbox_retry_and_give_up(self):
@@ -153,7 +157,9 @@ class ConfigTest(unittest.TestCase):
         with mock.patch.dict(os.environ, env, clear=True):
             c = Config.from_env()
         self.assertEqual((c.ui_lang, c.real_ip_header, c.grafana_role, c.overheat_c, c.rate_per_min),
-                         ("ru", "", "", 60, 30))       # a malformed number falls back to the default
+                         # EN: a malformed number falls back to the default
+                         # RU: вместо испорченного числа берётся значение по умолчанию
+                         ("ru", "", "", 60, 30))
 
     def test_bad_language(self):
         with mock.patch.dict(os.environ, {"UI_LANG": "de"}, clear=True), self.assertRaises(ValueError):
@@ -162,7 +168,9 @@ class ConfigTest(unittest.TestCase):
 
 class ClientIpTest(unittest.TestCase):
     def test_rightmost_proxy_entry(self):
-        self.assertEqual(client_ip("1.1.1.1, 203.0.113.7", "10.0.0.2"), "203.0.113.7")   # left part is forgeable
+        # EN: left part is forgeable
+        # RU: левую часть можно подделать
+        self.assertEqual(client_ip("1.1.1.1, 203.0.113.7", "10.0.0.2"), "203.0.113.7")
         self.assertEqual(client_ip("203.0.113.7", "10.0.0.2"), "203.0.113.7")
         self.assertEqual(client_ip(None, "10.0.0.2"), "10.0.0.2")
         self.assertEqual(client_ip(" ", "10.0.0.2"), "10.0.0.2")

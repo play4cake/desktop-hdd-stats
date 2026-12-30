@@ -1,6 +1,10 @@
-"""Integration test with a real PostgreSQL. Runs only with HDD_TEST_PG (conninfo) and HDD_TEST_PG_DESTRUCTIVE=1:
-the public schema of that database is DROPPED and recreated, so point it at a throwaway database
-(see the README, "Tests"). Skipped during the image build."""
+"""EN: Integration test with a real PostgreSQL. Runs only with HDD_TEST_PG (conninfo) and HDD_TEST_PG_DESTRUCTIVE=1:
+   the public schema of that database is DROPPED and recreated, so point it at a throwaway database
+   (see the README, "Tests"). Skipped during the image build.
+RU: Интеграционный тест с настоящим PostgreSQL. Идёт только с HDD_TEST_PG (conninfo) и HDD_TEST_PG_DESTRUCTIVE=1:
+   схема public этой базы УДАЛЯЕТСЯ и создаётся заново, поэтому укажите одноразовую базу
+   (см. README, раздел "Tests"). При сборке образа пропускается.
+"""
 import os
 import time
 import unittest
@@ -32,7 +36,7 @@ class StorePgTest(unittest.TestCase):
                       f"THEN CREATE ROLE {ROLE} NOLOGIN; END IF; END $$")
             c.execute(f"GRANT USAGE ON SCHEMA public TO {ROLE}")
         self.store.migrate()
-        self.store.migrate()                                   # applying the schema again is safe
+        self.store.migrate()  # applying the schema again is safe · повторно применять схему безопасно
         self.token = self.store.host_add("desktop-test")
         self.t0 = time.time() - 3000
         self.n = 0
@@ -62,7 +66,8 @@ class StorePgTest(unittest.TestCase):
         self.assertIsNone(self.store.host_by_token("wrong"))
         self.assertEqual(self.host()["token_sha256"], token_hash(self.token))
 
-        # 1. first report of a PC: one "new PC" message, no separate "new disk" messages
+        # EN: 1. first report of a PC: one "new PC" message, no separate "new disk" messages
+        # RU: 1. первый отчёт ПК: одно сообщение "новый ПК", без отдельных сообщений "новый диск"
         res, p = self.ingest({"sda": wd, "sde": sg, "nvme0n1": nv}, new_boot=True, info={"os": "Ubuntu 26.04"})
         self.assertEqual((res.disks, res.notifications), (3, 1))
         self.assertEqual([n["kind"] for n in self.notes()], ["new_host"])
@@ -71,27 +76,34 @@ class StorePgTest(unittest.TestCase):
         self.assertEqual(self.q("SELECT count(*) AS n FROM boots")[0]["n"], 1)
         self.assertGreater(self.q("SELECT count(*) AS n FROM selftests")[0]["n"], 3)
         self.assertEqual(self.host()["info"], {"os": "Ubuntu 26.04"})
-        # the queue returns the PC name (JOIN hosts) for the "host" field of the alert gateway
+        # EN: the queue returns the PC name (JOIN hosts) for the "host" field of the alert gateway
+        # RU: очередь возвращает имя ПК (JOIN hosts) для поля "host" шлюза алертов
         nxt = self.store.outbox_next(datetime.now(timezone.utc) + timedelta(minutes=5))
         self.assertEqual((nxt["kind"], nxt["host_name"]), ("new_host", "desktop-test"))
 
-        # 2. delivering the same report again changes nothing
+        # 2. delivering the same report again changes nothing · 2. повторная доставка того же отчёта ничего не меняет
         now = datetime.now(timezone.utc)
         self.assertTrue(self.store.ingest(self.host(), parse_report(p, now, 1), now).duplicate)
 
-        # 3. pending sectors grow + overheat -> one problems message
+        # EN: 3. pending sectors grow + overheat -> one problems message
+        # RU: 3. растут ожидающие сектора + перегрев -> одно сообщение о проблемах
         self.ingest({"sda": with_attr(wd, 197, 2), "sde": with_temp(sg, 57), "nvme0n1": nv})
         n = self.notes()[-1]
         self.assertEqual(n["kind"], "problems")
-        self.assertIn("🚨 <b>SMART: serious disk problem", n["text"])  # after a "🕓 delivered late" line (t0 is past)
+        # EN: after a "🕓 delivered late" line (t0 is past)
+        # RU: после строки "🕓 доставлено с опозданием" (t0 в прошлом)
+        self.assertIn("🚨 <b>SMART: serious disk problem", n["text"])
         self.assertIn("pending sectors (197) 0 → 2", n["text"])
         self.assertIn("overheat 57°", n["text"])
         ev = {(r["kind"], r["severity"]) for r in self.q("SELECT kind, severity FROM events")}
         self.assertTrue({("attr_growth", "critical"), ("overheat", "warning")} <= ev)
         self.assertEqual(self.q("SELECT count(*) AS n FROM attr_history a JOIN disks d ON d.id = a.disk_id "
-                                "WHERE a.attr_id = 197 AND d.device = 'sda'")[0]["n"], 2)   # baseline 0 + growth to 2
+                                # EN: baseline 0 + growth to 2
+                                # RU: исходное значение 0 + рост до 2
+                                "WHERE a.attr_id = 197 AND d.device = 'sda'")[0]["n"], 2)
 
-        # 4. a missing disk is reported only on the second report in a row; its return is reported too
+        # EN: 4. a missing disk is reported only on the second report in a row; its return is reported too
+        # RU: 4. о пропавшем диске сообщаем только на втором отчёте подряд; о его возвращении тоже сообщаем
         cnt = len(self.notes())
         self.ingest({"sda": with_attr(wd, 197, 2), "nvme0n1": nv})
         self.assertEqual(len(self.notes()), cnt)
@@ -101,7 +113,8 @@ class StorePgTest(unittest.TestCase):
         self.ingest({"sda": with_attr(wd, 197, 2), "sde": sg, "nvme0n1": nv})
         self.assertIn("back in place", self.notes()[-1]["text"])
 
-        # 5. self-test: "running" -> result; the result deletes "running" (once sent)
+        # EN: 5. self-test: "running" -> result; the result deletes "running" (once sent)
+        # RU: 5. самотест: "идёт" -> итог; итог удаляет "идёт" (если оно отправлено)
         st = self.t0 + 600
         self.ingest({"sda": with_attr(wd, 197, 2)}, events=[{"type": "selftest_started", "kind": "short",
                     "started_at": st, "minutes": 2, "report_in": 5, "disks": [{"dev": "sda"}],
@@ -113,14 +126,17 @@ class StorePgTest(unittest.TestCase):
                                                     "status": "Completed without error"}],
                     "next_at": st + 7 * 86400}])
         done = self.q("SELECT * FROM notifications WHERE kind = 'selftest_done'")[0]
-        self.assertIn("⚠️ sda WD10EZEX-00WN4A0", done["text"])       # test passed, but pending sectors exist
+        # EN: test passed, but pending sectors exist
+        # RU: тест пройден, но есть ожидающие сектора
+        self.assertIn("⚠️ sda WD10EZEX-00WN4A0", done["text"])
         self.assertIn("pend.2", done["text"])
-        self.assertIn("\nnext self-test ~", done["text"])                # agent 1.4.0+ sends next_at
+        self.assertIn("\nnext self-test ~", done["text"])  # agent 1.4.0+ sends next_at · next_at присылает агент 1.4.0+
         self.assertEqual([r["message_id"] for r in self.store.outbox_to_delete(done, datetime.now(timezone.utc))], [555])
         run = self.q("SELECT * FROM selftest_runs")[0]
         self.assertEqual((run["total"], run["problems"]), (1, 1))
 
-        # 6. smartd and kernel errors (a second kernel message within an hour is not sent)
+        # EN: 6. smartd and kernel errors (a second kernel message within an hour is not sent)
+        # RU: 6. smartd и ошибки ядра (второе сообщение о ядре в течение часа не отправляется)
         self.ingest({}, kind="smartd", events=[{"type": "smartd", "device": "/dev/sda [SAT]",
                     "failtype": "CurrentPendingSector", "message": "2 Currently unreadable sectors"}])
         self.assertEqual(self.notes()[-1]["kind"], "smartd")
@@ -131,27 +147,30 @@ class StorePgTest(unittest.TestCase):
         self.assertIn("no earlier than in 60 min", [n for n in self.notes() if n["kind"] == "kernel_io"][0]["text"])
         self.assertEqual(self.q("SELECT count(*) AS n FROM events WHERE kind = 'kernel_io'")[0]["n"], 2)
 
-        # 7. a disk moved to another PC
+        # 7. a disk moved to another PC · 7. диск переставлен в другой ПК
         self.store.host_add("desktop-two")
         self.ingest({"sdb": sg}, host="desktop-two")
         self.ingest({"sdb": sg}, host="desktop-two")
         two = [n for n in self.notes() if "moved" in n["text"]]
-        self.assertEqual(len(two), 0)                      # first report of a new PC: only "new PC"
+        # EN: first report of a new PC: only "new PC"
+        # RU: первый отчёт нового ПК: только "новый ПК"
+        self.assertEqual(len(two), 0)
         self.assertEqual(self.q("SELECT h.name FROM disks d JOIN hosts h ON h.id = d.host_id "
                                 "WHERE d.model = 'ST4000VX013-2XG104'")[0]["name"], "desktop-two")
 
-        # 8. /metrics from real database rows
+        # 8. /metrics from real database rows · 8. /metrics из настоящих строк базы
         txt = metrics.render(self.store.metrics_data(), datetime.now(timezone.utc), 10**6, {"up": True})
         self.assertIn('smartctl_device_temperature{host="desktop-test",device="sda"', txt)
         self.assertIn('desktop_hdd_events_total{host="desktop-test",kind="attr_growth",severity="critical"}', txt)
 
-        # 9. Grafana role: tables are readable, the PC key is not
+        # 9. Grafana role: tables are readable, the PC key is not · 9. роль Grafana: таблицы читаются, ключ ПК нет
         r = self.q(f"SELECT has_table_privilege('{ROLE}', 'disks', 'SELECT') AS t, "
                    f"has_column_privilege('{ROLE}', 'hosts', 'name', 'SELECT') AS n, "
                    f"has_column_privilege('{ROLE}', 'hosts', 'token_sha256', 'SELECT') AS k")[0]
         self.assertEqual((r["t"], r["n"], r["k"]), (True, True, False))
 
-        # a disk with broken logs: ➖ is not an issue, an old garbage result is cleared
+        # EN: a disk with broken logs: ➖ is not an issue, an old garbage result is cleared
+        # RU: диск с испорченными журналами: ➖ - это не замечание, старый мусорный итог сбрасывается
         ssd = sample("ata-ssd-patriot-128g.json")
         self.store.host_add("desktop-ssd")
         bad = dict(ssd, ata_smart_self_test_log={"extended": {"table": [
@@ -173,7 +192,7 @@ class StorePgTest(unittest.TestCase):
         run = self.q("SELECT r.* FROM selftest_runs r JOIN hosts h ON h.id = r.host_id WHERE h.name = 'desktop-ssd'")[0]
         self.assertEqual((run["total"], run["problems"]), (1, 0))
 
-        # 10. retention
+        # 10. retention · 10. очистка
         out = self.store.retention(datetime.now(timezone.utc) + timedelta(days=1), 0, 0, 10, 10)
         self.assertGreater(out["raw_snapshots"], 0)
         self.assertGreater(out["disk_samples"], 0)
@@ -182,7 +201,7 @@ class StorePgTest(unittest.TestCase):
     def test_messages_in_russian(self):
         texts.set_lang("ru")
         wd = sample("ata-wd-1t.json")
-        self.ingest({"sda": wd})                                   # first report: "new PC"
+        self.ingest({"sda": wd})                                   # first report: "new PC" · первый отчёт: "новый ПК"
         self.assertIn("🆕 <b>Новый ПК в desktop-hdd-stats</b> · дисков: 1", self.notes()[-1]["text"])
         self.ingest({"sda": with_attr(wd, 197, 2)})
         self.assertIn("ожидающие сектора (197) 0 → 2 (+2)", self.notes()[-1]["text"])

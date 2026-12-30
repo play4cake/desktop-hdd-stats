@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
-# hdd-agent removal. Run as root:  sudo bash uninstall.sh [--purge]
-#   Without --purge the spool of unsent reports and the state (/var/lib, /var/spool) are kept.
-#   /etc/smartd.conf is restored from /var/lib/hdd-agent/smartd.conf.orig if install.sh changed it.
+# EN: hdd-agent removal. Run as root:  sudo bash uninstall.sh [--purge]
+#     Without --purge the spool of unsent reports and the state (/var/lib, /var/spool) are kept.
+#     /etc/smartd.conf is restored from /var/lib/hdd-agent/smartd.conf.orig if install.sh changed it.
+# RU: Удаление hdd-agent. Запускать от root:  sudo bash uninstall.sh [--purge]
+#     Без --purge очередь неотправленных отчётов и состояние (/var/lib, /var/spool) остаются.
+#     /etc/smartd.conf восстанавливается из /var/lib/hdd-agent/smartd.conf.orig, если его менял install.sh.
 set -euo pipefail
 PURGE=0
 case "${1:-}" in
   "") ;;
   --purge) PURGE=1 ;;
-  -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
+  -h|--help)
+    case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in ru*) l=RU ;; *) l=EN ;; esac
+    awk -v l="$l:" 'NR > 1 && !/^#/ {exit} /^# (EN|RU): / {on = $2 == l; sub(/(EN|RU): /, "")} on {sub(/^# ?/, ""); print}' "$0"
+    exit 0 ;;
   *) echo "unknown option: $1" >&2; exit 1 ;;
 esac
 [[ $EUID -eq 0 ]] || { echo "run as root (sudo)" >&2; exit 1; }
@@ -19,7 +25,8 @@ SMARTD_CHANGED=0
 
 systemctl disable --now hdd-agent.timer >/dev/null 2>&1 || true
 systemctl stop hdd-agent.service >/dev/null 2>&1 || true
-# pending self-test result checks started with systemd-run
+# EN: pending self-test result checks started with systemd-run
+# RU: ожидающие проверки итога самотеста, запущенные через systemd-run
 systemctl list-units --all --plain --no-legend 'hdd-agent-check-*' 2>/dev/null | awk '{print $1}' |
   while read -r u; do [[ -n "${u}" ]] && systemctl stop "${u}" >/dev/null 2>&1 || true; done
 rm -f /etc/systemd/system/hdd-agent.service /etc/systemd/system/hdd-agent.timer \

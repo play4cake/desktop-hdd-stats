@@ -1,3 +1,4 @@
-# Network of desktop-hdd-stats and its PostgreSQL for Podman (Quadlet, rootful).
+# EN: Network of desktop-hdd-stats and its PostgreSQL for Podman (Quadlet, rootful).
+# RU: Сеть desktop-hdd-stats и его PostgreSQL для Podman (Quadlet, rootful).
 [Network]
 NetworkName=hddstats

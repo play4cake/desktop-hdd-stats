@@ -1,4 +1,6 @@
-"""Test helpers: smartctl samples (anonymised: serial numbers and WWNs replaced) and agent report builder."""
+"""EN: Test helpers: smartctl samples (anonymised: serial numbers and WWNs replaced) and agent report builder.
+RU: Помощники для тестов: примеры smartctl (обезличены: серийные номера и WWN заменены) и сборщик отчётов агента.
+"""
 from __future__ import annotations
 
 import copy
@@ -20,7 +22,9 @@ def sample(name: str) -> dict:
 
 
 def standby_sample(dev: str = "sdz") -> dict:
-    """What smartctl -n standby,0 returns for a sleeping disk: no SMART data."""
+    """EN: What smartctl -n standby,0 returns for a sleeping disk: no SMART data.
+    RU: Что smartctl -n standby,0 возвращает для спящего диска: данных SMART нет.
+    """
     return {"json_format_version": [1, 0],
             "smartctl": {"version": [7, 5], "exit_status": 0,
                          "messages": [{"string": "Device is in STANDBY mode, exit(0)", "severity": "information"}]},
@@ -28,7 +32,9 @@ def standby_sample(dev: str = "sdz") -> dict:
 
 
 def with_attr(j: dict, attr_id: int, raw: int) -> dict:
-    """Copy of a sample with another raw value of an ATA attribute."""
+    """EN: Copy of a sample with another raw value of an ATA attribute.
+    RU: Копия примера с другим значением raw у ATA-атрибута.
+    """
     j = copy.deepcopy(j)
     for a in j["ata_smart_attributes"]["table"]:
         if a["id"] == attr_id:
@@ -57,7 +63,9 @@ def report(host: str = "desktop-test", disks: dict | None = None, events: list |
 
 
 def load_agent(state_dir: str, spool_dir: str):
-    """The agent is a single file without .py: load it as a module, with state/spool in temporary dirs."""
+    """EN: The agent is a single file without .py: load it as a module, with state/spool in temporary dirs.
+    RU: Агент - один файл без .py: загружаем его как модуль, состояние и очередь во временных папках.
+    """
     os.environ["HDD_AGENT_STATE"] = state_dir
     os.environ["HDD_AGENT_SPOOL"] = spool_dir
     os.environ["HDD_AGENT_CONF"] = os.path.join(state_dir, "agent.env")

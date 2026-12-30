@@ -41,7 +41,7 @@ class MetricsTest(unittest.TestCase):
     def test_online_only_disk_metrics(self):
         t = self.render()
         self.assertIn('smartctl_device_temperature{host="desktop-on",device="sdb",temperature_type="current"} 41', t)
-        self.assertNotIn('smartctl_device_temperature{host="desktop-off"', t)   # PC off: gap
+        self.assertNotIn('smartctl_device_temperature{host="desktop-off"', t)   # PC off: gap · ПК выключен: разрыв
         self.assertIn('desktop_hdd_host_online{host="desktop-off"} 0', t)
         self.assertIn('desktop_hdd_disk_present{host="desktop-off",device="sda",serial_number="S-sda"} 1', t)
         self.assertIn('desktop_hdd_disk_standby{host="desktop-on",device="sdc"} 1', t)
@@ -49,10 +49,11 @@ class MetricsTest(unittest.TestCase):
         self.assertIn('smartctl_device_attribute{host="desktop-on",device="sda",attribute_id="197",'
                       'attribute_name="Current_Pending_Sector",attribute_value_type="raw"} 0', t)
         self.assertIn('smartctl_device_power_on_seconds{host="desktop-on",device="sda"} 360000', t)
-        self.assertIn('board="ASUS \\"PRIME\\""', t)                            # quotes escaped
+        self.assertIn('board="ASUS \\"PRIME\\""', t)                            # quotes escaped · кавычки экранированы
 
     def test_families_contiguous(self):
-        # Prometheus format: one TYPE per metric and all of its lines together
+        # EN: Prometheus format: one TYPE per metric and all of its lines together
+        # RU: Формат Prometheus: один TYPE на метрику и все её строки вместе
         t = self.render()
         names = [re.match(r"[a-z_]+", ln).group(0) for ln in t.splitlines() if ln and not ln.startswith("#")]
         seen, prev = set(), None
