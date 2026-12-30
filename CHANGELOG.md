@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.5.1
+
+- Disks whose firmware returns random data instead of the ATA error log and the self-test log no longer raise false
+  alerts. The first one is **Patriot P210**: three reads in a row give three different logs with made-up errors, and a
+  self-test is accepted but never runs. The agent drops both logs of such a disk and starts no self-test on it.
+  SMART attributes, the health status and kernel I/O errors are watched as before.
+- The self-test result shows such a disk as `➖ … the firmware keeps no self-test log`. It does not count as an issue.
+- Another disk with the same trouble: put a part of its model name into `HDD_BROKEN_LOG_MODELS` in `/etc/hdd-agent.env`
+  (comma-separated). `install.sh --keep-token` keeps this setting.
+- `smartd` events `ErrorCount` and `SelfTest` of such disks are ignored too: `smartd` reads the same logs.
+- "Last self-test" of a disk is cleared when its log is empty; before, an old entry stayed forever.
+- Security: the agent does not follow HTTP redirects, so the PC key never goes to another address. The report stays in
+  the queue and `hdd-agent status` shows the code.
+- Update the server first, then the agents. The database schema and the report format (v1) are unchanged.
+
 ## 1.5.0
 
 - The short self-test runs once a day (`HDD_SELFTEST_DAYS` is `1` by default, was `7`). After boot it starts on the first

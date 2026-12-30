@@ -98,6 +98,8 @@ install -m 755 -o root -g root "${SRC_DIR}/hdd-agent" /usr/local/sbin/hdd-agent
 install -d -m 700 -o root -g root "${STATE_DIR}" "${SPOOL_DIR}"
 
 log "writing ${ENV_FILE} (root 600)"
+# the list of extra disk models survives a reinstall
+BROKEN_LOG_MODELS="$(sed -n 's/^HDD_BROKEN_LOG_MODELS=//p' "${ENV_FILE}" 2>/dev/null | tail -n 1 || true)"
 umask 077
 tmp="$(mktemp "${ENV_FILE}.XXXXXX")"
 {
@@ -111,6 +113,9 @@ tmp="$(mktemp "${ENV_FILE}.XXXXXX")"
   echo "# a self-test under desktop load"
   echo "HDD_SELFTEST_EXCLUDE=^nvme"
   echo "HDD_SELFTEST_MIN_UPTIME_S=120"
+  echo "# more disk models (parts of the name, comma-separated) whose firmware returns broken error and self-test"
+  echo "# logs; Patriot P210 is built in"
+  echo "HDD_BROKEN_LOG_MODELS=${BROKEN_LOG_MODELS}"
   echo "# disk errors in the kernel log (I/O error, ata exception, nvme timeout) -> event"
   echo "HDD_KERNEL_IO=1"
 } > "${tmp}"

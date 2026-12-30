@@ -121,9 +121,9 @@ class Renderer:
 
     def selftest_done(self, host: str, kind: str, rows: list[tuple[str, str, str | None]], collected: datetime,
                       now: datetime, next_at: datetime | None = None) -> str:
-        """rows: (icon ✅/⚠️/❌/⏳/❓, disk row, note or None). next_at: the next self-test (sent by agents 1.4.0+)."""
-        total = len(rows)
-        bad = sum(1 for icon, _, _ in rows if icon != "✅")
+        """rows: (icon ✅/⚠️/❌/⏳/❓/➖, disk row, note or None). next_at: the next self-test (sent by agents 1.4.0+)."""
+        total = sum(1 for icon, _, _ in rows if icon != "➖")
+        bad = sum(1 for icon, _, _ in rows if icon not in ("✅", "➖"))
         if bad == 0:
             head = t("selftest_ok", kind=kind_word(kind), total=total) + f" · {esc(host)}"
         else:

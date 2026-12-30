@@ -295,6 +295,7 @@ Agent (`/etc/hdd-agent.env`):
 | `HDD_SELFTEST_DAYS` | `1` | short self-test once in so many days |
 | `HDD_SELFTEST_EXCLUDE` | `^nvme` | regular expression of disks without self-test; empty = test all, NVMe too |
 | `HDD_SELFTEST_MIN_UPTIME_S` | `120` | not earlier than so many seconds after boot |
+| `HDD_BROKEN_LOG_MODELS` | — | more disk models with broken logs: parts of the model name, comma-separated. Their error and self-test logs are ignored and no self-test is started. Patriot P210 is built in |
 | `HDD_KERNEL_IO` | `1` | look for disk I/O errors in the kernel log |
 
 <a id="en-commands"></a>
@@ -343,6 +344,7 @@ More in [SECURITY.md](SECURITY.md), including how to report a vulnerability.
 | 403 | the key belongs to another PC name |
 | no messages | `send-test`; check `TG_BOT_TOKEN`, `TG_CHAT_ID`, that the bot is in the chat; `TG_DRY_RUN=0` |
 | the dashboard is empty | choose the data sources at the top; the PostgreSQL role needs `GRANT USAGE ON SCHEMA public` |
+| `➖ … the firmware keeps no self-test log` | the disk firmware returns random data instead of its logs (Patriot P210): not a fault of the disk, its SMART attributes are still watched. The same false errors on another model: add it to `HDD_BROKEN_LOG_MODELS` |
 | a disk is "asleep" all the time | it is in standby at every report: that is fine, it is not woken. SMART comes when it is awake |
 
 📄 License: [MIT](LICENSE).
@@ -609,6 +611,7 @@ sudo hdd-agent status
 | `HDD_SELFTEST_DAYS` | `1` | короткий самотест раз в столько дней |
 | `HDD_SELFTEST_EXCLUDE` | `^nvme` | регулярное выражение для дисков без самотеста; пусто = тестировать все, и NVMe тоже |
 | `HDD_SELFTEST_MIN_UPTIME_S` | `120` | не раньше стольких секунд после включения |
+| `HDD_BROKEN_LOG_MODELS` | — | ещё модели дисков с битыми журналами: части названия модели через запятую. Их журналы ошибок и самотестов не учитываются, самотест не запускается. Patriot P210 уже учтён |
 | `HDD_KERNEL_IO` | `1` | искать ошибки ввода-вывода дисков в журнале ядра |
 
 <a id="ru-commands"></a>
@@ -657,6 +660,7 @@ sudo hdd-agent status
 | 403 | ключ выдан другому имени ПК |
 | нет сообщений | `send-test`; проверьте `TG_BOT_TOKEN`, `TG_CHAT_ID`, что бот есть в чате; `TG_DRY_RUN=0` |
 | дашборд пустой | выберите вверху источники данных; роли PostgreSQL нужен `GRANT USAGE ON SCHEMA public` |
+| `➖ … прошивка не ведёт журнал самотестов` | прошивка диска отдаёт вместо журналов случайные данные (Patriot P210): это не поломка, атрибуты SMART проверяются как обычно. Такие же ложные ошибки у другой модели — добавьте её в `HDD_BROKEN_LOG_MODELS` |
 | диск всё время «спит» | он в standby при каждом отчёте: это нормально, его не будят. SMART придёт, когда он проснётся |
 
 📄 Лицензия: [MIT](LICENSE).

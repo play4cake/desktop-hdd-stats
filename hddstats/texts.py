@@ -36,6 +36,7 @@ TEXTS: dict[str, dict[str, str]] = {
         # self-test result notes
         "note_running": "did not finish in time",
         "note_missing": "no entry in the self-test log",
+        "note_unsupported": "the firmware keeps no self-test log",
         "note_error": "error",
         "note_aborted": "test aborted",
         # counters that must not grow (analyze.GROWTH_FIELDS)
@@ -154,6 +155,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "test_message": "🧪 <b>{service}: тестовое сообщение</b>\nбот и чат работают",
         "note_running": "не завершился за отведённое время",
         "note_missing": "нет записи в журнале самотестов",
+        "note_unsupported": "прошивка не ведёт журнал самотестов",
         "note_error": "ошибка",
         "note_aborted": "тест прерван",
         "growth_realloc": "переназначенные сектора (5)",
@@ -256,6 +258,7 @@ SKIP_REASONS: dict[str, dict[str, str]] = {
         "excluded (NVMe)": "исключён (NVMe)",
         "excluded": "исключён",
         "asleep (not woken)": "спит (не будили)",
+        "the firmware keeps no self-test log": "прошивка не ведёт журнал самотестов",
         "self-test not supported": "самотест не поддерживается",
         "test already running": "тест уже идёт",
         "failed to start": "не запустился",
