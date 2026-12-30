@@ -1,4 +1,4 @@
-"""desktop-hdd-stats server.
+"""EN: desktop-hdd-stats server.
 
 usage: python -m hddstats [command]
 
@@ -14,10 +14,27 @@ usage: python -m hddstats [command]
   version, --version       print "desktop-hdd-stats X.Y.Z" (needs no settings and no database)
 
 In a container: docker compose exec hddstats python -m hddstats host-add my-pc
+RU: Сервер desktop-hdd-stats.
+
+запуск: python -m hddstats [команда]
+
+  run                      работать (по умолчанию)
+  healthcheck              код 0, если запущенный сервис исправен (HEALTHCHECK контейнера)
+  migrate                  применить схему базы
+  host-add <имя>           добавить ПК и напечатать его ключ (показывается один раз), например host-add desktop-1
+  host-rotate <имя>        выдать ПК новый ключ (старый перестаёт работать)
+  host-disable <имя>       не принимать отчёты от ПК
+  host-enable <имя>        снова принимать отчёты от ПК
+  host-list                список ПК
+  send-test                отправить тестовое сообщение в Telegram
+  version, --version       напечатать "desktop-hdd-stats X.Y.Z" (не нужны ни настройки, ни база)
+
+В контейнере: docker compose exec hddstats python -m hddstats host-add my-pc
 """
 from __future__ import annotations
 
 import logging
+import os
 import re
 import signal
 import sys
@@ -32,6 +49,14 @@ def _setup_logging() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s", stream=sys.stdout)
 
 
+def usage() -> str:
+    """EN: The help from the docstring at the top of the file, one language (by the system locale).
+    RU: Справка из docstring в начале файла, один язык (по локали системы).
+    """
+    lang = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
+    return __doc__.split("\nRU: ")[lang.startswith("ru")].removeprefix("EN: ")
+
+
 def main(argv: list[str]) -> int:
     cmd = argv[0] if argv else "run"
     if cmd in ("version", "--version"):
@@ -43,7 +68,9 @@ def main(argv: list[str]) -> int:
         print(f"configuration error: {e}", file=sys.stderr)
         return 2
 
-    if cmd == "healthcheck":            # for HEALTHCHECK: no psycopg import, only HTTP to ourselves
+    # EN: for HEALTHCHECK: no psycopg import, only HTTP to ourselves
+    # RU: для HEALTHCHECK: без импорта psycopg, только HTTP к самим себе
+    if cmd == "healthcheck":
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{cfg.status_port}/health", timeout=4) as r:
                 return 0 if r.status == 200 else 1
@@ -56,7 +83,8 @@ def main(argv: list[str]) -> int:
     svc = Service(cfg)
     if cmd == "run":
         from . import server
-        # the first log line: the version and where the messages go (no addresses, no keys)
+        # EN: the first log line: the version and where the messages go (no addresses, no keys)
+        # RU: первая строка журнала: версия и куда идут сообщения (без адресов и ключей)
         tg = ("TG_DRY_RUN (log only)" if cfg.tg_dry_run else
               "alerts via the gateway, self-tests straight to the bot" if cfg.tv_url and cfg.tv_token else
               "straight to the bot" if cfg.tg_token and cfg.tg_chat else "not configured")
@@ -115,7 +143,7 @@ def main(argv: list[str]) -> int:
         else:
             print(f"sent, message_id={mid}")
         return 0
-    print(__doc__, file=sys.stderr)
+    print(usage(), file=sys.stderr)
     return 2
 
 

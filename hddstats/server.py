@@ -1,8 +1,13 @@
-"""Two HTTP servers (stdlib, one thread per request):
+"""EN: Two HTTP servers (stdlib, one thread per request):
 
-  INGEST_PORT  - only POST /api/v1/report, published through a TLS reverse proxy. Any other path or method
-                 is an empty 404: there is no web interface.
-  STATUS_PORT  - GET /health, /status, /metrics. Keep it on an internal network (Prometheus, healthcheck).
+     INGEST_PORT  - only POST /api/v1/report, published through a TLS reverse proxy. Any other path or method
+                    is an empty 404: there is no web interface.
+     STATUS_PORT  - GET /health, /status, /metrics. Keep it on an internal network (Prometheus, healthcheck).
+RU: Два HTTP-сервера (stdlib, по потоку на запрос):
+
+     INGEST_PORT  - только POST /api/v1/report, публикуется через обратный прокси с TLS. На любой другой путь или
+                    метод пустой ответ 404: веб-интерфейса нет.
+     STATUS_PORT  - GET /health, /status, /metrics. Держите его во внутренней сети (Prometheus, healthcheck).
 """
 from __future__ import annotations
 
@@ -20,11 +25,13 @@ REPORT_PATH = "/api/v1/report"
 
 
 class _Base(BaseHTTPRequestHandler):
-    timeout = 30                         # a silent connection must not hold a thread forever
+    timeout = 30  # a silent connection must not hold a thread forever · молчащее соединение не должно держать поток вечно
     server_version = "hdd"
     sys_version = ""
 
-    def log_message(self, *a):           # the service logs by itself, no per-request access log
+    # EN: the service logs by itself, no per-request access log
+    # RU: сервис ведёт журнал сам, без записи о каждом запросе
+    def log_message(self, *a):
         pass
 
     def _send(self, code: int, body: bytes = b"", ctype: str = "text/plain; charset=utf-8") -> None:
@@ -45,8 +52,11 @@ class _Base(BaseHTTPRequestHandler):
 
 
 def client_ip(header_value: str | None, peer: str) -> str:
-    """Client address from the proxy header: the rightmost entry, the one added by our own proxy (entries to its
-    left come from the client and can be forged). No header: the socket peer address."""
+    """EN: Client address from the proxy header: the rightmost entry, the one added by our own proxy (entries to its
+       left come from the client and can be forged). No header: the socket peer address.
+    RU: Адрес клиента из заголовка прокси: самая правая запись, её добавил наш прокси (записи левее
+       приходят от клиента и могут быть поддельными). Нет заголовка: адрес другой стороны сокета.
+    """
     if header_value:
         ip = header_value.split(",")[-1].strip()
         if ip:
@@ -71,8 +81,10 @@ def make_ingest_handler(svc: Service):
                 self.close_connection = True
                 return self._json(413, {"ok": False, "error": "body too large"})
             body = self.rfile.read(n)
-            # PC address for the failed-key limiter. With REAL_IP_HEADER set the ingest port must be reachable
-            # only through the proxy that sets it; empty = socket peer address
+            # EN: PC address for the failed-key limiter. With REAL_IP_HEADER set the ingest port must be reachable
+            #   only through the proxy that sets it; empty = socket peer address
+            # RU: Адрес ПК для ограничителя неверных ключей. Если REAL_IP_HEADER задан, порт приёма должен быть доступен
+            #   только через прокси, который ставит этот заголовок; пусто = адрес другой стороны сокета
             ip = client_ip(self.headers.get(real_ip_header) if real_ip_header else None, self.client_address[0])
             code, res = svc.handle_report(self.headers.get("Authorization"), body,
                                           self.headers.get("Content-Encoding"), ip)
@@ -98,7 +110,9 @@ def make_status_handler(svc: Service):
                 ok, info = svc.health()
                 try:
                     data = svc.store.metrics_data()
-                except Exception as e:      # database down: still export the service's own metrics
+                # EN: database down: still export the service's own metrics
+                # RU: база недоступна: собственные метрики сервиса всё равно отдаём
+                except Exception as e:
                     log.warning("/metrics: no data from the database (%s)", type(e).__name__)
                     data = {}
                 text = metrics.render(data, utcnow(), svc.cfg.online_window_s,

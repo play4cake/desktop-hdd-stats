@@ -1,6 +1,9 @@
-"""Alert gateway (TV_URL / TV_TOKEN) in the Telegram client: what goes through it, what goes direct, the fallback.
+"""EN: Alert gateway (TV_URL / TV_TOKEN) in the Telegram client: what goes through it, what goes direct, the fallback.
 
-The gateway and the Bot API are local HTTP stubs; the real Telegram is never touched.
+   The gateway and the Bot API are local HTTP stubs; the real Telegram is never touched.
+RU: Шлюз алертов (TV_URL / TV_TOKEN) в клиенте Telegram: что идёт через него, что напрямую, запасной путь.
+
+   Шлюз и Bot API - местные заглушки HTTP; к настоящему Telegram обращений нет.
 """
 import http.server
 import json
@@ -14,7 +17,9 @@ from hddstats.telegram import Telegram, TgError
 
 
 class Stub:
-    """POST stub: answers with `code`, remembers (path, Authorization header, body)."""
+    """EN: POST stub: answers with `code`, remembers (path, Authorization header, body).
+    RU: Заглушка POST: отвечает кодом `code`, запоминает (путь, заголовок Authorization, тело).
+    """
 
     def __init__(self, code=200, body=b'{"ok":true,"result":{"message_id":77}}'):
         self.code, self.body, self.got = code, body, []
@@ -42,7 +47,9 @@ class Stub:
 
 SIGN = f"desktop-hdd-stats {__version__}"
 TEXT = f"🚨 <b>smartd: /dev/sda</b>\ntext\n<i>{SIGN} · desktop-1 · smartd · 12:00</i>"
-OLD_TEXT = "🚨 <b>smartd: /dev/sda</b>\ntext\n<i>desktop-1 · desktop-hdd-stats · smartd · 12:00</i>"   # before 1.4.0
+# EN: before 1.4.0
+# RU: до 1.4.0
+OLD_TEXT = "🚨 <b>smartd: /dev/sda</b>\ntext\n<i>desktop-1 · desktop-hdd-stats · smartd · 12:00</i>"
 
 
 class VisorTest(unittest.TestCase):
@@ -62,22 +69,27 @@ class VisorTest(unittest.TestCase):
         path, auth, raw = self.visor.got[0]
         body = json.loads(raw)
         self.assertEqual((path, auth), ("/v1/send", "Bearer " + "k" * 20))
-        # service with the version: the gateway signs "desktop-hdd-stats 1.4.0 · desktop-1"
+        # EN: service with the version: the gateway signs "desktop-hdd-stats 1.4.0 · desktop-1"
+        # RU: service с версией: шлюз подписывает "desktop-hdd-stats 1.4.0 · desktop-1"
         self.assertEqual((body["service"], body["host"], body["level"]), (SIGN, "desktop-1", "warn"))
-        self.assertEqual(body["text"], "🚨 <b>smartd: /dev/sda</b>\ntext")   # our footer removed: the gateway signs
+        # EN: our footer removed: the gateway signs
+        # RU: нашей подписи нет: подписывает шлюз
+        self.assertEqual(body["text"], "🚨 <b>smartd: /dev/sda</b>\ntext")
         self.assertAlmostEqual(body["ts"], now.timestamp(), places=3)
         self.assertEqual(self.tg_api.got, [])
 
     def test_selftest_progress_direct_for_delete(self):
         mid = self.tg().send(TEXT, kind="selftest_started", host="desktop-1")
-        self.assertEqual(mid, 77)                                        # message_id is needed to delete it later
+        # EN: message_id is needed to delete it later
+        # RU: message_id нужен, чтобы потом удалить сообщение
+        self.assertEqual(mid, 77)
         self.assertEqual(self.visor.got, [])
         self.assertIn("/bot1:a/sendMessage", self.tg_api.got[0][0])
 
     def test_rejected_key_goes_direct(self):
         self.visor.code = 401
         self.assertEqual(self.tg().send(TEXT, kind="smartd", host="desktop-1"), 77)
-        # direct: with our own footer
+        # direct: with our own footer · напрямую: с нашей собственной подписью
         self.assertIn(f"<i>{SIGN} · desktop-1 · smartd · 12:00</i>", unquote_plus(self.tg_api.got[0][2].decode()))
 
     def test_bad_request_permanent(self):
@@ -92,11 +104,13 @@ class VisorTest(unittest.TestCase):
         fresh = datetime.now(timezone.utc)
         with self.assertRaises(TgError) as e:
             self.tg(dead).send(TEXT, kind="smartd", created=fresh)
-        self.assertFalse(e.exception.permanent)                          # the queue retries later
+        self.assertFalse(e.exception.permanent)  # the queue retries later · очередь повторит позже
         self.assertEqual(self.tg_api.got, [])
         old = fresh - timedelta(minutes=11)
         self.assertEqual(self.tg(dead).send(TEXT, kind="smartd", created=old), 77)
-        self.assertIn("bypassing the gateway", unquote_plus(self.tg_api.got[0][2].decode()))   # body is urlencoded
+        # EN: body is urlencoded
+        # RU: тело в urlencoded
+        self.assertIn("bypassing the gateway", unquote_plus(self.tg_api.got[0][2].decode()))
 
     def test_visor_only_without_bot(self):
         t = self.tg(token="")
@@ -108,7 +122,8 @@ class VisorTest(unittest.TestCase):
         self.assertTrue(e.exception.permanent)
 
     def test_old_footer_stripped_too(self):
-        # messages rendered before 1.4.0 and still waiting in the database queue lose their footer too
+        # EN: messages rendered before 1.4.0 and still waiting in the database queue lose their footer too
+        # RU: у сообщений, подготовленных до 1.4.0 и ещё ждущих в очереди в базе, подпись тоже убирается
         self.tg().send(OLD_TEXT, kind="problems", host="desktop-1")
         self.assertEqual(json.loads(self.visor.got[0][2])["text"], "🚨 <b>smartd: /dev/sda</b>\ntext")
 

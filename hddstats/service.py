@@ -1,4 +1,6 @@
-"""Service: report ingest (PC key, rate and format checks) and a worker thread (Telegram outbox, retention)."""
+"""EN: Service: report ingest (PC key, rate and format checks) and a worker thread (Telegram outbox, retention).
+RU: Сервис: приём отчётов (проверка ключа ПК, частоты и формата) и рабочий поток (очередь Telegram, очистка).
+"""
 from __future__ import annotations
 
 import logging
@@ -19,8 +21,10 @@ from .telegram import Telegram, TgError
 
 log = logging.getLogger("hddstats")
 
-AUTH_FAIL_LIMIT = 20                 # failed key attempts from one IP ...
-AUTH_FAIL_WINDOW = 600               # ... within 10 minutes -> 429 until the window passes
+# EN: this many failed key attempts from one IP within 10 minutes -> 429 until the window passes
+# RU: столько попыток с неверным ключом с одного IP за 10 минут -> 429, пока окно не пройдёт
+AUTH_FAIL_LIMIT = 20
+AUTH_FAIL_WINDOW = 600
 OUTBOX_MAX_ATTEMPTS = 20
 
 
@@ -29,7 +33,9 @@ def utcnow() -> datetime:
 
 
 class _Window:
-    """Sliding window: at most `limit` hits per `window` seconds per key."""
+    """EN: Sliding window: at most `limit` hits per `window` seconds per key.
+    RU: Скользящее окно: не больше `limit` обращений за `window` секунд на ключ.
+    """
 
     def __init__(self, limit: int, window: float):
         self.limit, self.window = limit, window
@@ -43,7 +49,9 @@ class _Window:
         return q
 
     def hit(self, key: str, t: float) -> bool:
-        """Count a hit; False = limit reached (the hit is not counted)."""
+        """EN: Count a hit; False = limit reached (the hit is not counted).
+        RU: Засчитать обращение; False = предел достигнут (обращение не засчитано).
+        """
         with self.lock:
             q = self._trim(key, t)
             if len(q) >= self.limit:
@@ -75,7 +83,7 @@ class Service:
         self._wake = threading.Event()
         self._tg_warned = False
 
-    # --- report ingest -------------------------------------------------------------------------------------
+    # --- report ingest · приём отчёта ---
     def handle_report(self, auth: str | None, body: bytes, encoding: str | None, client_ip: str) -> tuple[int, dict]:
         t = time.monotonic()
         now = utcnow()
@@ -122,7 +130,7 @@ class Service:
         self.counters[counter] += 1
         return code, {"ok": False, "error": msg}
 
-    # --- worker thread ---------------------------------------------------------------------------------------
+    # --- worker thread · рабочий поток ---
     def wake(self) -> None:
         self._wake.set()
 
@@ -184,7 +192,7 @@ class Service:
                 self.store.outbox_deleted(old["id"])
         return sent
 
-    # --- status -------------------------------------------------------------------------------------------
+    # --- status · состояние ---
     def db_ok(self) -> bool:
         t, ok = self._db_ok
         if time.monotonic() - t > 15:

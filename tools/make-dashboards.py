@@ -1,13 +1,22 @@
 #!/usr/bin/env python3
-"""Builds the Grafana dashboards dashboards/desktop-hdd-en.json and dashboards/desktop-hdd-ru.json.
+"""EN: Builds the Grafana dashboards dashboards/desktop-hdd-en.json and dashboards/desktop-hdd-ru.json.
 
-  python3 tools/make-dashboards.py          write both files
-  python3 tools/make-dashboards.py --check  exit 1 if the files differ from what this script makes (CI)
+     python3 tools/make-dashboards.py          write both files
+     python3 tools/make-dashboards.py --check  exit 1 if the files differ from what this script makes (CI)
 
-The dashboards need two data sources, chosen on the dashboard (variables, nothing to edit on import):
-  Prometheus  that scrapes the job "desktop-hdd-stats" (deploy/prometheus/scrape.yml);
-  PostgreSQL  the database of the service, best with the read-only role GRAFANA_ROLE.
-Only the standard library.
+   The dashboards need two data sources, chosen on the dashboard (variables, nothing to edit on import):
+     Prometheus  that scrapes the job "desktop-hdd-stats" (deploy/prometheus/scrape.yml);
+     PostgreSQL  the database of the service, best with the read-only role GRAFANA_ROLE.
+   Only the standard library.
+RU: Собирает дашборды Grafana dashboards/desktop-hdd-en.json и dashboards/desktop-hdd-ru.json.
+
+     python3 tools/make-dashboards.py          записать оба файла
+     python3 tools/make-dashboards.py --check  код 1, если файлы отличаются от того, что делает этот скрипт (CI)
+
+   Дашбордам нужны два источника данных, они выбираются на самом дашборде (переменные, при импорте править нечего):
+     Prometheus  который опрашивает job "desktop-hdd-stats" (deploy/prometheus/scrape.yml);
+     PostgreSQL  база сервиса, лучше с ролью только для чтения GRAFANA_ROLE.
+   Только стандартная библиотека.
 """
 from __future__ import annotations
 
@@ -23,19 +32,25 @@ GREEN, RED, ORANGE, BLUE, PURPLE, YELLOW, GREY, TEXT = ("#56A64B", "#E02F44", "#
 PROM = {"type": "prometheus", "uid": "${ds_prom}"}
 PG = {"type": "grafana-postgresql-datasource", "uid": "${ds_pg}"}
 J = 'job="desktop-hdd-stats"'
-ONLINE = "interval '25 minutes'"           # a PC is "online" if its last report is newer (ONLINE_WINDOW_S)
+# EN: a PC is "online" if its last report is newer (ONLINE_WINDOW_S)
+# RU: ПК "в сети", если его последний отчёт новее (ONLINE_WINDOW_S)
+ONLINE = "interval '25 minutes'"
 HOSTF = "h.name IN ($host)"
 BAD = "(coalesce(d.realloc, 0) + coalesce(d.pending, 0) + coalesce(d.offline_unc, 0) + coalesce(d.nvme_media_errors, 0))"
 DISKNAME = "h.name || ' ' || d.device || ' ' || coalesce(d.model, '')"
 SAMPLES = "disk_samples s JOIN disks d ON d.id = s.disk_id JOIN hosts h ON h.id = s.host_id"
 
-# Old error counters (a CRC count from a bad cable years ago) come with every report and cannot be removed. The Disks
-# table highlights a counter only if it grew in GROWN_DAYS: "N ▲"; an old value that does not grow is grey text.
+# EN: Old error counters (a CRC count from a bad cable years ago) come with every report and cannot be removed. The Disks
+#   table highlights a counter only if it grew in GROWN_DAYS: "N ▲"; an old value that does not grow is grey text.
+# RU: Старые счётчики ошибок (CRC из-за плохого кабеля много лет назад) приходят с каждым отчётом, убрать их нельзя. Таблица
+#   дисков выделяет счётчик, только если он вырос за GROWN_DAYS: "N ▲"; старое значение без роста - серый текст.
 GROWN_DAYS = 7
 
 
 def grown(cur: str, base: str) -> str:
-    """SQL: the current value cur as text, with " ▲" if it is above base (the value GROWN_DAYS days ago)."""
+    """EN: SQL: the current value cur as text, with " ▲" if it is above base (the value GROWN_DAYS days ago).
+    RU: SQL: текущее значение cur текстом, с " ▲", если оно выше base (значение GROWN_DAYS дней назад).
+    """
     return (f"CASE WHEN {cur} IS NULL THEN NULL WHEN {cur} > coalesce(({base}), {cur}) THEN {cur}::text || ' ▲' "
             f"ELSE {cur}::text END")
 
@@ -46,12 +61,13 @@ def grown_sample(c: str) -> str:
 
 
 def grown_attr(c: str, aid: int) -> str:
-    # not in disk_samples: attr_history (the last value before the window, otherwise the first one)
+    # EN: not in disk_samples: attr_history (the last value before the window, otherwise the first one)
+    # RU: нет в disk_samples: берём attr_history (последнее значение до начала окна, иначе самое первое)
     h = f"FROM attr_history a WHERE a.disk_id = d.id AND a.attr_id = {aid}"
     return grown(f"d.{c}", f"coalesce((SELECT a.raw {h} AND a.ts <= now() - interval '{GROWN_DAYS} days' "
                            f"ORDER BY a.ts DESC LIMIT 1), (SELECT a.raw {h} ORDER BY a.ts LIMIT 1))")
 
-# --- texts -------------------------------------------------------------------------------------------------------
+# --- texts · тексты ---
 TX = {
     "en": {
         "title": "Desktop disks (SMART)", "pc": "PC", "service_row": "Service (desktop-hdd-stats)",
@@ -209,7 +225,7 @@ class Builder:
         self.next_id += 1
         return self.next_id
 
-    # --- panel helpers -------------------------------------------------------------------------------------------
+    # --- panel helpers · помощники для панелей ---
     @staticmethod
     def tgt(expr, legend="", instant=False, interval=None):
         t = {"datasource": PROM, "expr": expr, "legendFormat": legend, "refId": "A", "range": not instant, "instant": instant}
@@ -244,7 +260,8 @@ class Builder:
 
     def ts(self, title, targets, x, y, w, h, unit="none", overrides=None, draw="line", stack=False, desc="",
            decimals=None, ds=PG, gap_ms=1800000, no_value=None, soft_min=0):
-        # gap_ms: break the line when there are no points for longer (the PC was off)
+        # EN: gap_ms: break the line when there are no points for longer (the PC was off)
+        # RU: gap_ms: разрывать линию, если точек нет дольше этого (ПК был выключен)
         custom = {"drawStyle": draw, "lineWidth": 2 if draw == "line" else 1, "fillOpacity": 80 if draw == "bars" else 12,
                   "gradientMode": "opacity" if draw == "line" else "none", "showPoints": "never",
                   "lineInterpolation": "smooth" if draw == "line" else "linear", "spanNulls": False,
@@ -305,7 +322,9 @@ class Builder:
 
     @staticmethod
     def grown_cell(zero, up, background=False):
-        """Cell colour for grown(): "0" - zero, "N ▲" (grew) - up, an old number without growth - grey."""
+        """EN: Cell colour for grown(): "0" - zero, "N ▲" (grew) - up, an old number without growth - grey.
+        RU: Цвет ячейки для grown(): "0" - zero, "N ▲" (вырос) - up, старое число без роста - серый.
+        """
         m = [{"type": "value", "options": {"0": {"color": zero, "index": 0}}},
              {"type": "regex", "options": {"pattern": "/▲$/", "result": {"color": up, "index": 1}}},
              {"type": "regex", "options": {"pattern": "/^[0-9]+$/", "result": {"color": GREY, "index": 2}}}]
@@ -324,10 +343,10 @@ class Builder:
         return {"matcher": {"id": "byName", "options": name},
                 "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": color}}]}
 
-    # --- the dashboard -------------------------------------------------------------------------------------------
+    # --- the dashboard · дашборд ---
     def build(self) -> dict:
         T, S, col, unit, dec = self.T, self.steps, self.col, self.unit, self.dec
-        q = lambda s: s.replace('"', '""')          # noqa: E731  (column alias in double quotes)
+        q = lambda s: s.replace('"', '""')          # noqa: E731  (column alias in double quotes · имя столбца в двойных кавычках)
         updown = [{"type": "value", "options": {"0": {"text": "OFFLINE", "color": RED, "index": 0},
                                                  "1": {"text": "ONLINE", "color": GREEN, "index": 1}}}]
         sev = {"critical": ("🔴 critical", RED), "warning": ("🟡 warning", ORANGE), "info": ("🔵 info", BLUE)}
@@ -379,9 +398,11 @@ class Builder:
         ]
         y += 4
 
-        # --- what the problems are: the tiles "problems in 7 days" and "self-tests with remarks" explained ---
-        # A self-test of the last 7 days is already an event (selftest_done), so selftest_runs adds only older runs.
-        lit = lambda s: s.replace("'", "''")      # noqa: E731  (text inside an SQL string literal)
+        # EN: what the problems are: the tiles "problems in 7 days" and "self-tests with remarks" explained.
+        #   A self-test of the last 7 days is already an event (selftest_done), so selftest_runs adds only older runs.
+        # RU: что за проблемы: расшифровка плиток "проблемы за 7 дней" и "самотесты с замечаниями".
+        #   Самотест за последние 7 дней уже есть среди событий (selftest_done), поэтому selftest_runs добавляет только более старые.
+        lit = lambda s: s.replace("'", "''")      # noqa: E731  (text inside an SQL string literal · текст внутри строки SQL)
         selftest_msg = lit(T["pr_selftest"]).format(ok="' || (r.total - r.problems) || '", total="' || r.total || '")
         hints = [("kind IN ('selftest_done', 'selftest_run')", "hint_selftest"), ("kind = 'kernel_io'", "hint_kernel_io"),
                  ("kind = 'disk_missing'", "hint_disk_missing"), ("kind = 'attr_growth'", "hint_attr_growth"),
@@ -430,7 +451,7 @@ FROM p ORDER BY ts DESC LIMIT 50""", 0, y, 24, 6, overrides=[
         ], desc=T["pr_desc"], no_value=T["pr_none"]))
         y += 6
 
-        # --- PCs ---
+        # --- PCs · ПК ---
         P.append(self.row(T["pcs_row"], y)); y += 1
         P.append(self.table(T["pcs"], f"""SELECT h.name AS "{q(T['pc'])}",
   CASE WHEN h.last_report_at > now() - {ONLINE} THEN 1 ELSE 0 END AS "{q(T['online'])}",
@@ -480,7 +501,7 @@ WHERE {HOSTF} AND b.last_report_at > $__timeFrom()::timestamptz ORDER BY b.boote
         ]))
         y += 7
 
-        # --- disks now ---
+        # --- disks now · диски сейчас ---
         P.append(self.row(T["disks_row"], y)); y += 1
         P.append(self.table(T["disks"], f"""SELECT h.name AS "{q(T['pc'])}", d.device AS "{q(T['disk'])}",
   d.model AS "{q(T['model'])}", d.serial AS "{q(T['serial'])}", d.size_bytes AS "{q(T['size'])}",
@@ -530,7 +551,7 @@ FROM disks d JOIN hosts h ON h.id = d.host_id WHERE {HOSTF} ORDER BY 1, 2""", 0,
                               "reduceOptions": {"calcs": ["lastNotNull"], "fields": "/^value$/", "values": True}}})
         y += 7
 
-        # --- history ---
+        # --- history · история ---
         P.append(self.row(T["history_row"], y)); y += 1
         P.append(self.ts(T["temps"], [self.sql(f"SELECT $__timeGroupAlias(s.ts, '10m'), {DISKNAME} AS metric, "
                                                f"max(s.temperature) AS \" \" FROM {SAMPLES} WHERE $__timeFilter(s.ts) "
@@ -566,7 +587,7 @@ FROM disks d JOIN hosts h ON h.id = d.host_id WHERE {HOSTF} ORDER BY 1, 2""", 0,
         ]
         y += 8
 
-        # --- self-tests ---
+        # --- self-tests · самотесты ---
         P.append(self.row(T["tests_row"], y)); y += 1
         P.append(self.table(T["runs"], f"""SELECT r.started_at AS "{q(T['started'])}", h.name AS "{q(T['pc'])}",
   CASE WHEN r.kind = 'short' THEN '{T['short']}' ELSE r.kind END AS "{q(T['test'])}",
@@ -592,7 +613,7 @@ WHERE (h.name IN ($host) OR h.name IS NULL) ORDER BY t.first_seen_at DESC, t.lif
             desc=T["disk_log_desc"]))
         y += 8
 
-        # --- events ---
+        # --- events · события ---
         P.append(self.row(T["events_row"], y)); y += 1
         P.append(self.ts(T["events_day"], [self.sql("SELECT $__timeGroupAlias(e.ts, '1d'), e.severity AS metric, count(*) AS \" \" "
                                                     "FROM events e LEFT JOIN hosts h ON h.id = e.host_id WHERE $__timeFilter(e.ts) "
@@ -608,10 +629,12 @@ WHERE $__timeFilter(e.ts) AND (h.name IN ($host) OR h.name IS NULL) ORDER BY e.t
         ], no_value=T["no_events"]))
         y += 12
 
-        # --- service details ---
+        # --- service details · подробности сервиса ---
         P.append(self.row(T["svc_row"], y)); y += 1
-        # Telegram messages on the left (11x15), "by result" and "accepted" stacked on the right;
-        # panel order = Grafana's own (by y, then x), so a dashboard saved from the UI compares cleanly
+        # EN: Telegram messages on the left (11x15), "by result" and "accepted" stacked on the right;
+        #   panel order = Grafana's own (by y, then x), so a dashboard saved from the UI compares cleanly
+        # RU: Сообщения Telegram слева (11x15), "по итогу" и "принятые" друг над другом справа;
+        #   порядок панелей - как в самой Grafana (по y, затем по x), чтобы дашборд, сохранённый из интерфейса, сравнивался без лишних отличий
         P += [
             self.table(T["tg_msgs"], f"""SELECT n.created_at AS "{q(T['created'])}", h.name AS "{q(T['pc'])}",
   n.kind AS "{q(T['kind'])}", n.state AS "{q(T['state'])}", n.attempts AS "{q(T['tries'])}",

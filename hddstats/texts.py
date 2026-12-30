@@ -1,7 +1,11 @@
-"""Every user-visible text of the Telegram messages and stored events, in English and Russian.
+"""EN: Every user-visible text of the Telegram messages and stored events, in English and Russian.
 
-The language is process-wide: set_lang() once at start (Service does it from UI_LANG), then t(key, **kw).
-Event messages are stored in the database in the language that was active when the report arrived.
+   The language is process-wide: set_lang() once at start (Service does it from UI_LANG), then t(key, **kw).
+   Event messages are stored in the database in the language that was active when the report arrived.
+RU: Все видимые пользователю тексты сообщений Telegram и сохраняемых событий, на английском и русском.
+
+   Язык один на весь процесс: set_lang() один раз при старте (Service берёт его из UI_LANG), затем t(key, **kw).
+   Сообщения событий хранятся в базе на том языке, который действовал, когда пришёл отчёт.
 """
 from __future__ import annotations
 
@@ -10,16 +14,16 @@ DEFAULT_LANG = "en"
 
 TEXTS: dict[str, dict[str, str]] = {
     "en": {
-        # self-test kind words
+        # self-test kind words · слова для вида самотеста
         "kind_short": "short",
         "kind_long": "long",
-        # disk row: "sda WD10EZEX-00WN4A0   1T 29° 4.4k h pend.2"
+        # disk row: "sda WD10EZEX-00WN4A0   1T 29° 4.4k h pend.2" · строка диска
         "hours_unit": "h",
         "row_realloc": "realloc.",
         "row_pending": "pend.",
         "row_offline_unc": "uncorr.",
         "row_nvme_media_errors": "err.",
-        # Telegram messages
+        # Telegram messages · сообщения Telegram
         "late": "🕓 <i>collected {when}, delivered late</i>",
         "visor_bypass": "<i>⚠️ bypassing the gateway: down for {min} min</i>",
         "selftest_running": "▶️ <b>SMART: {kind} self-test running</b>",
@@ -33,13 +37,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "kernel_errors": "⚠️ <b>Kernel: disk I/O errors — {total}</b>",
         "new_host": "🆕 <b>New PC in {service}</b> · disks: {disks}",
         "test_message": "🧪 <b>{service}: test message</b>\nbot and chat are working",
-        # self-test result notes
+        # self-test result notes · примечания к итогу самотеста
         "note_running": "did not finish in time",
         "note_missing": "no entry in the self-test log",
         "note_unsupported": "the firmware keeps no self-test log",
         "note_error": "error",
         "note_aborted": "test aborted",
-        # counters that must not grow (analyze.GROWTH_FIELDS)
+        # counters that must not grow (analyze.GROWTH_FIELDS) · счётчики, которые не должны расти (analyze.GROWTH_FIELDS)
         "growth_realloc": "reallocated sectors (5)",
         "growth_pending": "pending sectors (197)",
         "growth_offline_unc": "uncorrectable sectors (198)",
@@ -47,7 +51,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "growth_crc": "cable/port CRC errors (199)",
         "growth_ata_errors": "ATA error log entries",
         "growth_nvme_media_errors": "NVMe media errors",
-        # other ATA attributes (analyze.ATTR_GROWTH / ATTR_SHRINK): label and hint
+        # EN: other ATA attributes (analyze.ATTR_GROWTH / ATTR_SHRINK): label and hint
+        # RU: остальные ATA-атрибуты (analyze.ATTR_GROWTH / ATTR_SHRINK): подпись и подсказка
         "attr_10": "spin-up retries (10)",
         "hint_10": "motor or weak power supply",
         "attr_160": "SSD uncorrectable errors (160)",
@@ -80,12 +85,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "hint_200": "surface or heads",
         "attr_202": "data address mark errors (202)",
         "hint_202": "surface or heads",
-        # NVMe counters (analyze.NVME_GROWTH)
+        # NVMe counters (analyze.NVME_GROWTH) · счётчики NVMe (analyze.NVME_GROWTH)
         "growth_nvme_unsafe_shutdowns": "NVMe unsafe shutdowns",
         "hint_nvme_unsafe_shutdowns": "power was lost or the PC was switched off with the button",
         "growth_nvme_err_log_entries": "NVMe error log entries",
         "hint_nvme_err_log_entries": "usually harmless: this is how NVMe answers unsupported commands",
-        # NVMe critical_warning bits
+        # NVMe critical_warning bits · биты NVMe critical_warning
         "cw_01": "spare below threshold",
         "cw_02": "temperature out of range",
         "cw_04": "reliability degraded",
@@ -93,7 +98,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "cw_10": "volatile memory backup failed",
         "cw_20": "PMR read-only",
         "cw_unknown": "unknown bit",
-        # events (stored in the database and shown in Telegram)
+        # events (stored in the database and shown in Telegram) · события (хранятся в базе и показываются в Telegram)
         "ev_health_failed": "{name}: SMART status FAILED (the drive reports its own failure)",
         "ev_ssd_wear": "{name}: SSD wear reached {pct}%",
         "ev_nvme_spare_low": "{name}: NVMe spare {spare}% below threshold {threshold}%",
@@ -113,9 +118,11 @@ TEXTS: dict[str, dict[str, str]] = {
         "ev_selftest_started": "{kind}: self-test started on {disks} disks",
         "ev_selftest_done": "{kind}: self-test — {ok}/{total} passed",
         "ev_kernel_io": "kernel: disk I/O errors {total}",
-        # the disk in event lines: "sdb WD10EZEX-00WN4A0 SN …AL0005" (the tail is enough to find it in smartctl -i)
+        # EN: the disk in event lines: "sdb WD10EZEX-00WN4A0 SN …AL0005" (the tail is enough to find it in smartctl -i)
+        # RU: диск в строках событий: "sdb WD10EZEX-00WN4A0 SN …AL0005" (конца номера хватает, чтобы найти диск в smartctl -i)
         "disk_serial": "SN {sn}",
-        # what to do (the 👉 line of a message): one short hint per event, equal hints are shown once
+        # EN: what to do (the 👉 line of a message): one short hint per event, equal hints are shown once
+        # RU: что делать (строка 👉 в сообщении): одна короткая подсказка на событие, одинаковые показываются один раз
         "todo_copy": "copy the important data off the disk, then run a long self-test (smartctl -t long)",
         "todo_replace": "copy the data and get a replacement disk ready",
         "todo_watch": "watch it on the Desktop disks dashboard; if it keeps growing, copy the data",
@@ -251,7 +258,8 @@ WEEKDAYS: dict[str, tuple[str, ...]] = {
     "ru": ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"),
 }
 
-# The agent reports why a disk was skipped in English; these are shown in the "self-test running" message.
+# EN: The agent reports why a disk was skipped in English; these are shown in the "self-test running" message.
+# RU: Почему диск пропущен, агент сообщает на английском; эти тексты показываются в сообщении "самотест идёт".
 SKIP_REASONS: dict[str, dict[str, str]] = {
     "ru": {
         "no response from smartctl": "не ответил smartctl",
@@ -295,5 +303,7 @@ def weekday(i: int) -> str:
 
 
 def reason(text: str) -> str:
-    """Localised skip reason from the agent; unknown text is shown as is."""
+    """EN: Localised skip reason from the agent; unknown text is shown as is.
+    RU: Переведённая причина пропуска от агента; незнакомый текст показывается как есть.
+    """
     return SKIP_REASONS.get(_lang, {}).get(text, text)

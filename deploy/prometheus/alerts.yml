@@ -1,5 +1,7 @@
-# Alert rules, optional: the service already writes to Telegram about the disks. These watch the service itself
-# and repeat the worst disk states for Alertmanager users. Put the file next to prometheus.yml and add it to rule_files.
+# EN: Alert rules, optional: the service already writes to Telegram about the disks. These watch the service itself
+#   and repeat the worst disk states for Alertmanager users. Put the file next to prometheus.yml and add it to rule_files.
+# RU: Правила алертов, необязательные: о дисках сервис и так пишет в Telegram. Эти следят за самим сервисом и повторяют
+#   худшие состояния дисков для тех, у кого Alertmanager. Положите файл рядом с prometheus.yml и добавьте в rule_files.
 groups:
   - name: desktop-hdd-stats
     rules:

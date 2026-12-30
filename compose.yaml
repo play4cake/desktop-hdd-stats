@@ -1,7 +1,13 @@
-#   cp .env.example .env && chmod 600 .env && nano .env
-#   docker compose up -d --build                     PostgreSQL + the service (ingest on 127.0.0.1:8088)
-#   docker compose --profile caddy up -d --build     and Caddy with a free certificate in front of it
-# Then add the PCs: docker compose exec hddstats python -m hddstats host-add my-pc
+# EN: Start:
+#     cp .env.example .env && chmod 600 .env && nano .env
+#     docker compose up -d --build                     PostgreSQL + the service (ingest on 127.0.0.1:8088)
+#     docker compose --profile caddy up -d --build     and Caddy with a free certificate in front of it
+#   Then add the PCs: docker compose exec hddstats python -m hddstats host-add my-pc
+# RU: Запуск:
+#     cp .env.example .env && chmod 600 .env && nano .env
+#     docker compose up -d --build                     PostgreSQL + сервис (приём отчётов на 127.0.0.1:8088)
+#     docker compose --profile caddy up -d --build     и Caddy с бесплатным сертификатом перед ним
+#   Затем добавьте ПК: docker compose exec hddstats python -m hddstats host-add my-pc
 
 x-logging: &logging
   driver: json-file
@@ -16,13 +22,15 @@ services:
       POSTGRES_DB: ${PG_DB:-hddstats}
       POSTGRES_USER: ${PG_USER:-hddstats}
       POSTGRES_PASSWORD: ${PG_PASSWORD:?set PG_PASSWORD in .env}
-      # read-only role for Grafana, made once on the first start
+      # EN: read-only role for Grafana, made once on the first start
+      # RU: роль только для чтения для Grafana, создаётся один раз при первом запуске
       GRAFANA_ROLE: ${GRAFANA_ROLE:-hddstats_grafana}
       GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:-}
     volumes:
       - pgdata:/var/lib/postgresql
       - ./deploy/postgres/init-grafana-role.sh:/docker-entrypoint-initdb.d/10-grafana-role.sh:ro
-    # uncomment to let a Grafana on this host read the database
+    # EN: uncomment to let a Grafana on this host read the database
+    # RU: раскомментируйте, чтобы Grafana на этом хосте могла читать базу
     # ports:
     #   - "127.0.0.1:5432:5432"
     healthcheck:
@@ -46,11 +54,13 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
     ports:
-      # reports from the PCs: put a reverse proxy with TLS in front (see the caddy profile)
+      # EN: reports from the PCs: put a reverse proxy with TLS in front (see the caddy profile)
+      # RU: отчёты от ПК: поставьте впереди обратный прокси с TLS (см. профиль caddy)
       - "127.0.0.1:8088:8088"
-      # /health, /status, /metrics: only on this host
+      # /health, /status, /metrics: only on this host · /health, /status, /metrics: только на этом хосте
       - "127.0.0.1:9888:9888"
-    # it needs no rights and writes nothing to disk, everything is in PostgreSQL
+    # EN: it needs no rights and writes nothing to disk, everything is in PostgreSQL
+    # RU: прав ему не нужно, на диск ничего не пишет, всё в PostgreSQL
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

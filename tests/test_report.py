@@ -21,7 +21,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(rep.host, "desktop-test")
         self.assertEqual(rep.disks[0][0], "sda")
         self.assertTrue(rep.boot_new)
-        self.assertEqual(rep.boot_info, {"os": "Ubuntu"})       # unknown info keys dropped
+        self.assertEqual(rep.boot_info, {"os": "Ubuntu"})  # unknown info keys dropped · неизвестные ключи info отброшены
 
     def test_zip_bomb(self):
         body = gzip.compress(b"{" + b" " * (30 << 20) + b"}")

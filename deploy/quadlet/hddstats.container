@@ -1,8 +1,13 @@
-# desktop-hdd-stats for Podman (Quadlet, rootful). Install (after hddstats-postgres, or set PG_HOST to your own):
-#   podman build -t localhost/desktop-hdd-stats .
-#   install -m 644 deploy/quadlet/hddstats.network deploy/quadlet/hddstats.container /etc/containers/systemd/
-#   systemctl daemon-reload && systemctl start hddstats
-# Reports: 127.0.0.1:8088 behind your reverse proxy (deploy/caddy/Caddyfile). Status and metrics: 127.0.0.1:9888.
+# EN: desktop-hdd-stats for Podman (Quadlet, rootful). Install (after hddstats-postgres, or set PG_HOST to your own):
+#     podman build -t localhost/desktop-hdd-stats .
+#     install -m 644 deploy/quadlet/hddstats.network deploy/quadlet/hddstats.container /etc/containers/systemd/
+#     systemctl daemon-reload && systemctl start hddstats
+#   Reports: 127.0.0.1:8088 behind your reverse proxy (deploy/caddy/Caddyfile). Status and metrics: 127.0.0.1:9888.
+# RU: desktop-hdd-stats для Podman (Quadlet, rootful). Установка (после hddstats-postgres или укажите в PG_HOST свой):
+#     podman build -t localhost/desktop-hdd-stats .
+#     install -m 644 deploy/quadlet/hddstats.network deploy/quadlet/hddstats.container /etc/containers/systemd/
+#     systemctl daemon-reload && systemctl start hddstats
+#   Отчёты: 127.0.0.1:8088 за вашим обратным прокси (deploy/caddy/Caddyfile). Состояние и метрики: 127.0.0.1:9888.
 [Unit]
 Description=desktop-hdd-stats: SMART reports of the home PCs
 Wants=network-online.target hddstats-postgres.service

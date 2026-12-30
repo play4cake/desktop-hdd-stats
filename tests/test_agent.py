@@ -1,4 +1,6 @@
-"""PC agent: self-test logic, spool, kernel log, a full tick with fake smartctl and network (no root, no disks)."""
+"""EN: PC agent: self-test logic, spool, kernel log, a full tick with fake smartctl and network (no root, no disks).
+RU: Агент на ПК: логика самотеста, очередь, журнал ядра, полный tick с подставными smartctl и сетью (без root и дисков).
+"""
 import copy
 import gzip
 import http.server
@@ -63,16 +65,21 @@ class AgentTest(unittest.TestCase):
         self.assertEqual([d["dev"] for d in p["disks"]], ["nvme0n1", "sda", "sdz"])
         ev = p["events"][0]
         self.assertEqual(ev["type"], "selftest_started")
-        self.assertEqual([d["dev"] for d in ev["disks"]], ["sda"])         # NVMe excluded, sleeping disk not woken
+        # EN: NVMe excluded, sleeping disk not woken
+        # RU: NVMe исключён, спящий диск не разбужен
+        self.assertEqual([d["dev"] for d in ev["disks"]], ["sda"])
         self.assertIn({"dev": "nvme0n1", "reason": "excluded (NVMe)"}, ev["skipped"])
         self.assertIn({"dev": "sdz", "reason": "asleep (not woken)"}, ev["skipped"])
         tests = [c for c in self.calls if c[:2] == ["smartctl", "-t"]]
         self.assertEqual(tests, [["smartctl", "-t", "short", "/dev/sda"]])
-        self.assertTrue(any(c[0] == "systemd-run" for c in self.calls))   # separate result check
+        # EN: separate result check
+        # RU: отдельная проверка итога
+        self.assertTrue(any(c[0] == "systemd-run" for c in self.calls))
         self.assertNotIn("ata_sct_temperature_history", json.dumps(p))
-        self.assertEqual(self.a.spool_files(), [])                         # everything delivered
+        self.assertEqual(self.a.spool_files(), [])                         # everything delivered · всё доставлено
 
-        # second tick: the test is still running -> no result; then it finished -> selftest_done
+        # EN: second tick: the test is still running -> no result; then it finished -> selftest_done
+        # RU: второй tick: тест ещё идёт -> итога нет; потом закончился -> selftest_done
         self.disks["sda"] = copy.deepcopy(self.disks["sda"])
         self.disks["sda"]["ata_smart_data"]["self_test"]["status"] = {"value": 249, "string": "in progress",
                                                                       "remaining_percent": 90}
@@ -89,7 +96,7 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(ev["type"], "selftest_done")
         self.assertEqual(ev["results"][0]["state"], "done")
         self.assertTrue(ev["results"][0]["passed"])
-        # fourth tick: a day has not passed -> no self-test
+        # fourth tick: a day has not passed -> no self-test · четвёртый tick: сутки не прошли -> самотеста нет
         self.a.cmd_tick(self.conf())
         self.assertEqual(self.posted[3]["events"], [])
 
@@ -99,23 +106,26 @@ class AgentTest(unittest.TestCase):
 
         def due(ago_h, up_h):
             return self.a.selftest_due({"last_selftest_at": now - ago_h * h}, now, c, up_h * h)
-        self.assertFalse(due(23, 30))          # 30 h up, the last test 23 h ago
+        self.assertFalse(due(23, 30))  # 30 h up, the last test 23 h ago · работает 30 ч, последний тест 23 ч назад
         self.assertTrue(due(24, 30))
-        self.assertTrue(due(23, 0.04))         # booted 2 min ago, a bit earlier than yesterday
-        self.assertFalse(due(12, 0.04))        # a reboot in the evening of the same day
+        # EN: booted 2 min ago, a bit earlier than yesterday
+        # RU: включён 2 мин назад, чуть раньше, чем вчера
+        self.assertTrue(due(23, 0.04))
+        self.assertFalse(due(12, 0.04))  # a reboot in the evening of the same day · перезагрузка вечером того же дня
         self.assertTrue(self.a.selftest_due({}, now, c, 120))
         c.selftest_days = 7
         self.assertFalse(due(6 * 24, 0.04))
         self.assertTrue(due(7 * 24 - 5, 0.04))
 
     def test_selftest_results_hours_wrap(self):
-        # older disks log self-test hours in 16 bits: 70000 h is 4464 in the log
+        # EN: older disks log self-test hours in 16 bits: 70000 h is 4464 in the log
+        # RU: старые диски пишут часы самотеста в 16 бит: 70000 ч в журнале - это 4464
         j = sample("ata-wd-1t.json")
         j["ata_smart_self_test_log"]["extended"]["table"][0]["lifetime_hours"] = 70001 % 65536
         pend = {"disks": ["sda"], "start_hours": {"sda": 70000}}
         r = self.a.selftest_results(pend, {"sda": j}, [])
         self.assertEqual(r[0]["state"], "done")
-        pend = {"disks": ["sda"], "start_hours": {"sda": 5000}}             # old entry -> no result
+        pend = {"disks": ["sda"], "start_hours": {"sda": 5000}}  # old entry -> no result · старая запись -> итога нет
         self.assertEqual(self.a.selftest_results(pend, {"sda": j}, [])[0]["state"], "missing")
         self.assertEqual(self.a.selftest_results(pend, {"sda": None}, [])[0]["state"], "missing")
         self.assertEqual(self.a.selftest_results(pend, {"sda": j}, ["sda"])[0]["state"], "running")
@@ -131,7 +141,7 @@ class AgentTest(unittest.TestCase):
         self.a.cmd_tick(self.conf())
         self.assertEqual(len(self.posted), 3)
         self.assertEqual(self.a.spool_files(), [])
-        self.assertLess(self.posted[0]["collected_at"], self.posted[2]["collected_at"])  # in order
+        self.assertLess(self.posted[0]["collected_at"], self.posted[2]["collected_at"])  # in order · по порядку
 
     def test_rejected_report_does_not_block_queue(self):
         codes = iter([422, 200])
@@ -161,7 +171,7 @@ class AgentTest(unittest.TestCase):
                  "-- cursor: s=2;i=9\n")
         self.a.run = lambda cmd, timeout=90: subprocess.CompletedProcess(cmd, 0, lines, "")
         st = {}
-        self.assertIsNone(self.a.kernel_errors(st))           # first run: cursor only
+        self.assertIsNone(self.a.kernel_errors(st))           # first run: cursor only · первый запуск: только курсор
         self.assertEqual(st["kernel_cursor"], "s=2;i=9")
         ev = self.a.kernel_errors(st)
         self.assertEqual(ev["total"], 3)
@@ -197,7 +207,7 @@ class AgentTest(unittest.TestCase):
         finally:
             srv.shutdown()
             srv.server_close()
-        self.assertEqual(code, 302)                                          # the report stays in the spool
+        self.assertEqual(code, 302)  # the report stays in the spool · отчёт остаётся в очереди
         self.assertEqual(seen, [("/api/v1/report", "Bearer tok")])
 
     def test_broken_logs_model(self):
@@ -212,7 +222,7 @@ class AgentTest(unittest.TestCase):
         self.assertNotIn("ata_smart_error_log", sent["sdc"])
         self.assertNotIn("ata_smart_self_test_log", sent["sdc"])
         self.assertIn("ata_smart_attributes", sent["sdc"])
-        self.assertIn("ata_smart_self_test_log", sent["sda"])               # other disks are untouched
+        self.assertIn("ata_smart_self_test_log", sent["sda"])  # other disks are untouched · остальные диски не тронуты
         ev = self.posted[0]["events"][0]
         self.assertEqual([d["dev"] for d in ev["disks"]], ["sda"])
         self.assertIn("sdc", [d["dev"] for d in ev["skipped"]])
@@ -225,7 +235,9 @@ class AgentTest(unittest.TestCase):
         c = self.conf()
         self.assertTrue(self.a.broken_logs("Patriot P210 1024GB", c))
         self.assertFalse(self.a.broken_logs("Patriot Burst Elite", c))
-        self.assertFalse(self.a.broken_logs(None, c))                        # an empty setting does not match everything
+        # EN: an empty setting does not match everything
+        # RU: пустая настройка не совпадает со всем подряд
+        self.assertFalse(self.a.broken_logs(None, c))
         with open(os.path.join(self.state, "agent.env"), "a") as f:
             f.write("HDD_BROKEN_LOG_MODELS=burst elite, , Foo X1\n")
         c = self.conf()
@@ -240,7 +252,9 @@ class AgentTest(unittest.TestCase):
         try:
             self.a.cmd_smartd(self.conf())
             self.assertEqual(self.posted, [])
-            os.environ["SMARTD_FAILTYPE"] = "Health"                         # real problems still go through
+            # EN: real problems still go through
+            # RU: настоящие проблемы по-прежнему проходят
+            os.environ["SMARTD_FAILTYPE"] = "Health"
             self.a.cmd_smartd(self.conf())
         finally:
             for k in env:

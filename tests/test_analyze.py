@@ -12,7 +12,9 @@ TH = Thresholds(55, 50)
 
 
 def state(s) -> dict:
-    """disks row after storing snapshot s (only the fields compare reads; attrs as JSONB, with str keys)."""
+    """EN: disks row after storing snapshot s (only the fields compare reads; attrs as JSONB, with str keys).
+    RU: Строка disks после сохранения снимка s (только поля, которые читает compare; attrs как JSONB, с ключами str).
+    """
     return {f: getattr(s, f) for f in ("realloc", "pending", "offline_unc", "reported_unc", "crc", "ata_errors",
                                        "nvme_media_errors", "smart_passed", "nvme_critical_warning",
                                        "percentage_used", "nvme_available_spare", "interface_speed_bps",
@@ -21,7 +23,9 @@ def state(s) -> dict:
 
 
 def with_norm(j: dict, attr_id: int, value: int, when_failed: str = "") -> dict:
-    """Copy of a sample with another normalized value of an ATA attribute."""
+    """EN: Copy of a sample with another normalized value of an ATA attribute.
+    RU: Копия примера с другим нормализованным значением ATA-атрибута.
+    """
     j = copy.deepcopy(j)
     for a in j["ata_smart_attributes"]["table"]:
         if a["id"] == attr_id:
@@ -30,7 +34,9 @@ def with_norm(j: dict, attr_id: int, value: int, when_failed: str = "") -> dict:
 
 
 def with_link(j: dict, gbps10: int) -> dict:
-    """Copy of a sample with another current SATA speed (in tenths of Gb/s: 60, 30, 15)."""
+    """EN: Copy of a sample with another current SATA speed (in tenths of Gb/s: 60, 30, 15).
+    RU: Копия примера с другой текущей скоростью SATA (в десятых долях Gb/s: 60, 30, 15).
+    """
     j = copy.deepcopy(j)
     j["interface_speed"]["current"] = {"string": f"{gbps10 / 10:.1f} Gb/s", "units_per_second": gbps10,
                                        "bits_per_unit": 100000000}
@@ -78,14 +84,16 @@ class AnalyzeTest(unittest.TestCase):
 
     def test_first_seen_no_growth(self):
         ev, _ = compare(None, parse("sda", with_attr(self.base, 5, 8)), TH)
-        self.assertEqual(ev, [])                    # baseline value, not growth
+        self.assertEqual(ev, [])                    # baseline value, not growth · исходное значение, а не рост
 
     def test_overheat_hysteresis(self):
         ev, f = compare(self.prev, parse("sda", with_temp(self.base, 56)), TH)
         self.assertEqual([e.kind for e in ev], ["overheat"])
         self.assertTrue(f["overheat"])
         hot = dict(self.prev, overheat=True)
-        ev, f = compare(hot, parse("sda", with_temp(self.base, 53)), TH)   # between 50 and 55: no events
+        # EN: between 50 and 55: no events
+        # RU: между 50 и 55: событий нет
+        ev, f = compare(hot, parse("sda", with_temp(self.base, 53)), TH)
         self.assertEqual(ev, [])
         self.assertTrue(f["overheat"])
         ev, f = compare(hot, parse("sda", with_temp(self.base, 49)), TH)
@@ -116,7 +124,7 @@ class AnalyzeTest(unittest.TestCase):
         ev, _ = compare(prev, parse("nvme0n1", nv2), TH)
         self.assertEqual([(e.kind, e.severity) for e in ev], [("attr_growth", "critical")])
 
-    # --- other signs of HDD / SSD / NVMe trouble ---------------------------------------------------------------
+    # --- other signs of HDD / SSD / NVMe trouble · другие признаки неполадок HDD / SSD / NVMe ---
     def seagate(self):
         j = sample("ata-seagate-4t-a.json")
         return j, state(parse("sdc", j))
@@ -139,7 +147,9 @@ class AnalyzeTest(unittest.TestCase):
         j, prev = self.seagate()
         noisy = with_attr(with_attr(with_attr(with_attr(j, 1, 999999999), 7, 99999999), 195, 999999999), 192, 500)
         ev, _ = compare(prev, parse("sdc", noisy), TH)
-        self.assertEqual(ev, [])                    # 1/7/195 always grow on Seagate, 192 = normal shutdowns
+        # EN: 1/7/195 always grow on Seagate, 192 = normal shutdowns
+        # RU: 1/7/195 у Seagate растут всегда, 192 = обычные выключения
+        self.assertEqual(ev, [])
 
     def test_attr_202_only_by_name(self):
         j = sample("ata-ide-seagate-320g.json")
@@ -162,9 +172,11 @@ class AnalyzeTest(unittest.TestCase):
         self.assertEqual([(e.kind, e.severity) for e in ev], [("attr_failing", "critical")])
         self.assertIn("attribute 5 Reallocated_Sector_Ct reached its threshold (10 ≤ 10)", ev[0].message)
         ev, _ = compare(state(parse("sdc", bad)), parse("sdc", bad), TH)
-        self.assertEqual(ev, [])                    # already reported
+        self.assertEqual(ev, [])                    # already reported · уже сообщили
         ev, _ = compare(None, parse("sdc", bad), TH)
-        self.assertEqual([e.kind for e in ev], ["attr_failing"])   # a new disk is reported too
+        # EN: a new disk is reported too
+        # RU: о новом диске тоже сообщаем
+        self.assertEqual([e.kind for e in ev], ["attr_failing"])
 
     def test_temperature_attr_at_threshold_is_overheat_only(self):
         j, prev = self.seagate()
@@ -212,7 +224,9 @@ class AnalyzeTest(unittest.TestCase):
             {"id": 231, "name": "SSD_Life_Left", "value": 88, "worst": 88, "thresh": 10, "when_failed": "",
              "flags": {"prefailure": False}, "raw": {"value": 88, "string": "88"}})
         self.assertEqual(parse("sda", j).percentage_used, 12)
-        hdd = sample("ata-ide-seagate-320g.json")   # 202 on an HDD is not "life left": no wear
+        # EN: 202 on an HDD is not "life left": no wear
+        # RU: 202 у HDD - это не "остаток ресурса": износа нет
+        hdd = sample("ata-ide-seagate-320g.json")
         self.assertIsNone(parse("sdb", hdd).percentage_used)
 
 

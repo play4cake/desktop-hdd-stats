@@ -1,26 +1,44 @@
 #!/usr/bin/env bash
-# =====================================================================================================
-# hdd-agent installer for a home PC (Debian/Ubuntu, Fedora/RHEL). Run as root:
+# EN: hdd-agent installer for a home PC (Debian/Ubuntu, Fedora/RHEL). Run as root:
 #
-#   printf '%s\n' "<host key>" | sudo bash install.sh --host my-pc --url https://hdd.example.com/api/v1/report
+#     printf '%s\n' "<host key>" | sudo bash install.sh --host my-pc --url https://hdd.example.com/api/v1/report
 #
-#   The host key is printed by the server (python -m hddstats host-add my-pc). It is read from stdin as ONE
-#   line, so it never shows up in the process list or the shell history.
-#   --host NAME     PC name, the same as in host-add (a-z, 0-9 and '-')
-#   --url URL       report URL of the server; may be omitted with --keep-token if the env file has HDD_URL
-#   --keep-token    read no key: keep the one from the existing /etc/hdd-agent.env (agent update)
-#   --no-start      install everything, do not start the timer
+#     The host key is printed by the server (python -m hddstats host-add my-pc). It is read from stdin as ONE
+#     line, so it never shows up in the process list or the shell history.
+#     --host NAME     PC name, the same as in host-add (a-z, 0-9 and '-')
+#     --url URL       report URL of the server; may be omitted with --keep-token if the env file has HDD_URL
+#     --keep-token    read no key: keep the one from the existing /etc/hdd-agent.env (agent update)
+#     --no-start      install everything, do not start the timer
 #
-# Installs:
-#   /usr/local/sbin/hdd-agent                         the agent (python3, standard library only)
-#   /etc/hdd-agent.env                       root 600 URL, PC name, key, self-test settings
-#   /etc/systemd/system/hdd-agent.{service,timer}     2 min after boot, then every 10 min
-#   /etc/smartmontools/run.d/30-hdd-agent             smartd -> agent event, sent at once (Debian/Ubuntu only)
-#   /etc/smartd.conf: a DEVICESCAN line with -a -C 197+ -U 198+ -R 5! and smartd-runner (Debian/Ubuntu only);
-#                     the original file is saved once to /var/lib/hdd-agent/smartd.conf.orig (for uninstall.sh)
-#   /var/lib/hdd-agent, /var/spool/hdd-agent          state and report spool (root 700)
-# Remove: sudo bash uninstall.sh [--purge]
-# =====================================================================================================
+#   Installs:
+#     /usr/local/sbin/hdd-agent                         the agent (python3, standard library only)
+#     /etc/hdd-agent.env                       root 600 URL, PC name, key, self-test settings
+#     /etc/systemd/system/hdd-agent.{service,timer}     2 min after boot, then every 10 min
+#     /etc/smartmontools/run.d/30-hdd-agent             smartd -> agent event, sent at once (Debian/Ubuntu only)
+#     /etc/smartd.conf: a DEVICESCAN line with -a -C 197+ -U 198+ -R 5! and smartd-runner (Debian/Ubuntu only);
+#                       the original file is saved once to /var/lib/hdd-agent/smartd.conf.orig (for uninstall.sh)
+#     /var/lib/hdd-agent, /var/spool/hdd-agent          state and report spool (root 700)
+#   Remove: sudo bash uninstall.sh [--purge]
+# RU: Установщик hdd-agent для домашнего ПК (Debian/Ubuntu, Fedora/RHEL). Запускать от root:
+#
+#     printf '%s\n' "<ключ ПК>" | sudo bash install.sh --host my-pc --url https://hdd.example.com/api/v1/report
+#
+#     Ключ ПК печатает сервер (python -m hddstats host-add my-pc). Он читается из stdin ОДНОЙ строкой,
+#     поэтому не попадает ни в список процессов, ни в историю команд.
+#     --host NAME     имя ПК, такое же, как в host-add (a-z, 0-9 и '-')
+#     --url URL       адрес для отчётов на сервере; с --keep-token можно не указывать, если HDD_URL есть в env-файле
+#     --keep-token    не читать ключ: оставить тот, что уже в /etc/hdd-agent.env (обновление агента)
+#     --no-start      всё установить, но не запускать таймер
+#
+#   Что ставит:
+#     /usr/local/sbin/hdd-agent                         агент (python3, только стандартная библиотека)
+#     /etc/hdd-agent.env                       root 600 адрес, имя ПК, ключ, настройки самотеста
+#     /etc/systemd/system/hdd-agent.{service,timer}     через 2 мин после включения, затем каждые 10 мин
+#     /etc/smartmontools/run.d/30-hdd-agent             smartd -> событие агента, уходит сразу (только Debian/Ubuntu)
+#     /etc/smartd.conf: строка DEVICESCAN с -a -C 197+ -U 198+ -R 5! и smartd-runner (только Debian/Ubuntu);
+#                       исходный файл один раз сохраняется в /var/lib/hdd-agent/smartd.conf.orig (для uninstall.sh)
+#     /var/lib/hdd-agent, /var/spool/hdd-agent          состояние и очередь отчётов (root 700)
+#   Удаление: sudo bash uninstall.sh [--purge]
 set -euo pipefail
 
 HOST_NAME=""
@@ -33,10 +51,13 @@ STATE_DIR="/var/lib/hdd-agent"
 SPOOL_DIR="/var/spool/hdd-agent"
 UNIT_DIR="/etc/systemd/system"
 HOOK="/etc/smartmontools/run.d/30-hdd-agent"
-# Debian/Ubuntu: smartd-runner runs every script in /etc/smartmontools/run.d. Fedora/RHEL have no such runner.
+# EN: Debian/Ubuntu: smartd-runner runs every script in /etc/smartmontools/run.d. Fedora/RHEL have no such runner.
+# RU: Debian/Ubuntu: smartd-runner запускает все скрипты из /etc/smartmontools/run.d. В Fedora/RHEL такого нет.
 RUNNER="/usr/share/smartmontools/smartd-runner"
-# -C 197+ / -U 198+: report only growth of pending/offline-uncorrectable; -R 5!: changes of raw realloc;
-# -n standby: do not wake sleeping disks
+# EN: -C 197+ / -U 198+: report only growth of pending/offline-uncorrectable; -R 5!: changes of raw realloc;
+#   -n standby: do not wake sleeping disks
+# RU: -C 197+ / -U 198+: сообщать только о росте ожидающих и неисправимых секторов; -R 5!: об изменениях raw переназначенных;
+#   -n standby: не будить спящие диски
 SMARTD_LINE="DEVICESCAN -d removable -n standby -a -C 197+ -U 198+ -R 5! -m root -M exec ${RUNNER}"
 
 log() { printf '\e[32m[hdd-agent]\e[0m %s\n' "$*"; }
@@ -49,7 +70,10 @@ while [[ $# -gt 0 ]]; do
     --url) URL="${2:-}"; shift 2 ;;
     --keep-token) KEEP_TOKEN=1; shift ;;
     --no-start) NO_START=1; shift ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help)
+      case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in ru*) l=RU ;; *) l=EN ;; esac
+      awk -v l="$l:" 'NR > 1 && !/^#/ {exit} /^# (EN|RU): / {on = $2 == l; sub(/(EN|RU): /, "")} on {sub(/^# ?/, ""); print}' "$0"
+      exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
@@ -65,7 +89,7 @@ fi
 command -v python3 >/dev/null || die "python3 is required"
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' || die "python3 >= 3.9 is required"
 
-# --- host key --------------------------------------------------------------------------------------------------
+# --- host key · ключ ПК ---
 TOKEN=""
 if [[ "${KEEP_TOKEN}" == 1 ]]; then
   [[ -r "${ENV_FILE}" ]] || die "--keep-token: ${ENV_FILE} not found"
@@ -78,7 +102,7 @@ else
   [[ "${TOKEN}" =~ ^[A-Za-z0-9_-]{20,200}$ ]] || die "host key: expected 20-200 characters of letters, digits, - and _"
 fi
 
-# --- smartmontools ---------------------------------------------------------------------------------------------
+# --- smartmontools · установка smartmontools ---
 if ! command -v smartctl >/dev/null; then
   if command -v apt-get >/dev/null; then
     log "installing smartmontools (apt-get)"
@@ -92,13 +116,13 @@ if ! command -v smartctl >/dev/null; then
 fi
 smartctl --version | head -1 | grep -qE 'smartctl (7|8)\.' || warn "smartctl older than 7.0: its JSON output may be incomplete"
 
-# --- agent and settings ----------------------------------------------------------------------------------------
+# --- agent and settings · агент и настройки ---
 log "installing /usr/local/sbin/hdd-agent"
 install -m 755 -o root -g root "${SRC_DIR}/hdd-agent" /usr/local/sbin/hdd-agent
 install -d -m 700 -o root -g root "${STATE_DIR}" "${SPOOL_DIR}"
 
 log "writing ${ENV_FILE} (root 600)"
-# the list of extra disk models survives a reinstall
+# the list of extra disk models survives a reinstall · список добавленных моделей дисков сохраняется при переустановке
 BROKEN_LOG_MODELS="$(sed -n 's/^HDD_BROKEN_LOG_MODELS=//p' "${ENV_FILE}" 2>/dev/null | tail -n 1 || true)"
 umask 077
 tmp="$(mktemp "${ENV_FILE}.XXXXXX")"
@@ -126,7 +150,8 @@ unset TOKEN
 
 log "writing systemd units"
 cat > "${UNIT_DIR}/hdd-agent.service" <<'UNIT'
-# hdd-agent (install.sh): SMART snapshot -> desktop-hdd-stats, daily short self-test
+# EN: hdd-agent (install.sh): SMART snapshot -> desktop-hdd-stats, daily short self-test
+# RU: hdd-agent (install.sh): снимок SMART -> desktop-hdd-stats, короткий самотест раз в сутки
 [Unit]
 Description=hdd-agent: disk SMART -> desktop-hdd-stats
 Wants=network-online.target
@@ -145,7 +170,8 @@ ProtectSystem=full
 NoNewPrivileges=yes
 UNIT
 cat > "${UNIT_DIR}/hdd-agent.timer" <<'UNIT'
-# hdd-agent (install.sh): 2 min after boot, then every 10 min
+# EN: hdd-agent (install.sh): 2 min after boot, then every 10 min
+# RU: hdd-agent (install.sh): через 2 мин после включения, затем каждые 10 мин
 [Unit]
 Description=hdd-agent: every 10 minutes
 
@@ -158,14 +184,16 @@ AccuracySec=15s
 WantedBy=timers.target
 UNIT
 
-# --- smartd ------------------------------------------------------------------------------------------------------
+# --- smartd · настройка smartd ---
 SMARTD_HOOKED=0
 if [[ -x "${RUNNER}" && -d /etc/smartmontools ]]; then
   install -d -m 755 /etc/smartmontools/run.d
   cat > "${HOOK}" <<'HOOK'
 #!/bin/sh
-# hdd-agent (install.sh): smartd -> agent event -> desktop-hdd-stats -> Telegram. The PC has no bot token.
-# smartd-runner passes SMARTD_DEVICE, SMARTD_FAILTYPE, SMARTD_MESSAGE ... in the environment.
+# EN: hdd-agent (install.sh): smartd -> agent event -> desktop-hdd-stats -> Telegram. The PC has no bot token.
+#   smartd-runner passes SMARTD_DEVICE, SMARTD_FAILTYPE, SMARTD_MESSAGE ... in the environment.
+# RU: hdd-agent (install.sh): smartd -> событие агента -> desktop-hdd-stats -> Telegram. Токена бота на ПК нет.
+#   smartd-runner передаёт SMARTD_DEVICE, SMARTD_FAILTYPE, SMARTD_MESSAGE ... через окружение.
 exec /usr/local/sbin/hdd-agent smartd-event
 HOOK
   chmod 755 "${HOOK}"
@@ -178,7 +206,8 @@ HOOK
     printf '%s\n%s\n' "# hdd-agent ($(date +%F)): only GROWTH of 197/198 and raw 5, health, self-tests, error log; do not wake sleeping disks" \
       "${SMARTD_LINE}" >> "${conf}"
   fi
-  # syntax check without polling the disks (onecheck would poll them and might send something)
+  # EN: syntax check without polling the disks (onecheck would poll them and might send something)
+  # RU: проверка синтаксиса без опроса дисков (onecheck опросил бы их и мог бы что-то отправить)
   smartd -q showtests -c "${conf}" >/dev/null 2>&1 || warn "smartd did not accept ${conf}: check the file"
 else
   warn "no ${RUNNER} (Fedora/RHEL have no run.d hooks): smartd hook skipped, smartd warnings will not reach the server"

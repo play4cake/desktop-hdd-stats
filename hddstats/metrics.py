@@ -1,9 +1,15 @@
-"""/metrics in the Prometheus text format.
+"""EN: /metrics in the Prometheus text format.
 
-Disk metrics use the prometheus-community/smartctl_exporter names (smartctl_device_*) plus a host label (the PC),
-so existing smartctl_exporter dashboards and alert rules work unchanged.
-Disk metrics are exported only while the PC is "online" (report newer than ONLINE_WINDOW_S): a PC that is off
-shows a gap in the graph, not a flat line of the last value. The last state is always in the database.
+   Disk metrics use the prometheus-community/smartctl_exporter names (smartctl_device_*) plus a host label (the PC),
+   so existing smartctl_exporter dashboards and alert rules work unchanged.
+   Disk metrics are exported only while the PC is "online" (report newer than ONLINE_WINDOW_S): a PC that is off
+   shows a gap in the graph, not a flat line of the last value. The last state is always in the database.
+RU: /metrics в текстовом формате Prometheus.
+
+   Метрики дисков используют имена prometheus-community/smartctl_exporter (smartctl_device_*) плюс метку host (ПК),
+   поэтому готовые дашборды и правила алертов для smartctl_exporter работают без изменений.
+   Метрики дисков отдаются, только пока ПК "в сети" (отчёт новее ONLINE_WINDOW_S): у выключенного ПК
+   на графике разрыв, а не ровная линия последнего значения. Последнее состояние всегда есть в базе.
 """
 from __future__ import annotations
 
@@ -17,7 +23,9 @@ def _esc(v) -> str:
 
 
 class _Out:
-    """Lines are grouped by metric name: in the Prometheus format a family must be one contiguous block."""
+    """EN: Lines are grouped by metric name: in the Prometheus format a family must be one contiguous block.
+    RU: Строки сгруппированы по имени метрики: в формате Prometheus семейство должно идти одним сплошным блоком.
+    """
 
     def __init__(self):
         self.fam: dict[str, list[str]] = {}

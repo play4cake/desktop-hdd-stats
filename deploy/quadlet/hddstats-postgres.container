@@ -1,9 +1,15 @@
-# PostgreSQL for desktop-hdd-stats (Podman Quadlet, rootful). Skip it if you already have PostgreSQL:
-# then make the database and the roles by hand (README, "Your own PostgreSQL") and set PG_HOST.
-#   install -m 600 .env.example /etc/desktop-hdd-stats.env && nano /etc/desktop-hdd-stats.env
-#   install -d /etc/desktop-hdd-stats && install -m 755 deploy/postgres/init-grafana-role.sh /etc/desktop-hdd-stats/
-#   install -m 644 deploy/quadlet/hddstats.network deploy/quadlet/hddstats-postgres.container /etc/containers/systemd/
-#   systemctl daemon-reload && systemctl start hddstats-postgres
+# EN: PostgreSQL for desktop-hdd-stats (Podman Quadlet, rootful). Skip it if you already have PostgreSQL:
+#   then make the database and the roles by hand (README, "Your own PostgreSQL") and set PG_HOST.
+#     install -m 600 .env.example /etc/desktop-hdd-stats.env && nano /etc/desktop-hdd-stats.env
+#     install -d /etc/desktop-hdd-stats && install -m 755 deploy/postgres/init-grafana-role.sh /etc/desktop-hdd-stats/
+#     install -m 644 deploy/quadlet/hddstats.network deploy/quadlet/hddstats-postgres.container /etc/containers/systemd/
+#     systemctl daemon-reload && systemctl start hddstats-postgres
+# RU: PostgreSQL для desktop-hdd-stats (Podman Quadlet, rootful). Не нужен, если PostgreSQL у вас уже есть:
+#   тогда создайте базу и роли вручную (README, раздел "Your own PostgreSQL") и задайте PG_HOST.
+#     install -m 600 .env.example /etc/desktop-hdd-stats.env && nano /etc/desktop-hdd-stats.env
+#     install -d /etc/desktop-hdd-stats && install -m 755 deploy/postgres/init-grafana-role.sh /etc/desktop-hdd-stats/
+#     install -m 644 deploy/quadlet/hddstats.network deploy/quadlet/hddstats-postgres.container /etc/containers/systemd/
+#     systemctl daemon-reload && systemctl start hddstats-postgres
 [Unit]
 Description=desktop-hdd-stats: PostgreSQL
 Wants=network-online.target
@@ -14,7 +20,8 @@ ContainerName=hddstats-postgres
 Image=docker.io/library/postgres:18-alpine
 Network=hddstats.network
 NetworkAlias=postgres
-# one settings file for both containers: the image wants POSTGRES_*, the service PG_*
+# EN: one settings file for both containers: the image wants POSTGRES_*, the service PG_*
+# RU: один файл настроек на оба контейнера: образу нужны POSTGRES_*, сервису PG_*
 EnvironmentFile=/etc/desktop-hdd-stats.env
 Entrypoint=/bin/sh
 Exec=-c 'export POSTGRES_DB="$${PG_DB:-hddstats}" POSTGRES_USER="$${PG_USER:-hddstats}" POSTGRES_PASSWORD="$$PG_PASSWORD"; exec docker-entrypoint.sh postgres'
