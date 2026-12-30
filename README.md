@@ -66,7 +66,9 @@ Attributes whose meaning differs between vendors (160, 172, 181–183, 200, 202)
 
 <p align="center"><img src="docs/example-en.png" alt="Example messages" width="70%"></p>
 
-An alert names the PC in its first line, shows each disk with the tail of its serial number (`sda WD10EZEX-00WN4A0 SN …AL0005`) and how much a counter grew (`0 → 2 (+2)`), and ends with a 👉 line on what to do: copy the data and run a long self-test, check the cable or the port, the power, the cooling, plan a replacement. The self-test result says when the next one is due. The footer carries the version: `desktop-hdd-stats 1.4.0 · my-pc · smart-alert · 21:40`.
+An alert names the PC in its first line. It shows each disk with the tail of its serial number (`sda WD10EZEX-00WN4A0 SN …AL0005`) and how much a counter grew (`0 → 2 (+2)`). The last line, with 👉, says what to do: copy the data and run a long self-test, check the cable or the port, the power, the cooling, plan a replacement.
+
+The self-test result says when the next one is due. The footer carries the version: `desktop-hdd-stats 1.4.0 · my-pc · smart-alert · 21:40`.
 
 Reports that came late (the PC was offline) are marked "🕓 collected …, delivered late". Messages are in English or Russian (`UI_LANG`). Boots of the PCs are not reported, they are on the dashboard.
 
@@ -105,11 +107,21 @@ You need a host with Docker that the PCs can reach, a DNS name for it, and a Tel
 
 ```bash
 git clone https://github.com/play4cake/desktop-hdd-stats && cd desktop-hdd-stats
-cp .env.example .env && chmod 600 .env && nano .env     # PG_PASSWORD, TG_BOT_TOKEN, TG_CHAT_ID, UI_LANG, HDD_DOMAIN
-docker compose --profile caddy up -d --build            # PostgreSQL, the service and Caddy with a free certificate
-curl -s http://127.0.0.1:9888/status                    # "ok": true
+cp .env.example .env && chmod 600 .env && nano .env
+docker compose --profile caddy up -d --build
+```
+
+- In `.env` fill in `PG_PASSWORD`, `TG_BOT_TOKEN`, `TG_CHAT_ID`, `UI_LANG` (`en` or `ru`) and `HDD_DOMAIN`.
+- The last command starts PostgreSQL, the service and Caddy with a free certificate.
+
+Check the service and send a test message to Telegram:
+
+```bash
+curl -s http://127.0.0.1:9888/status
 docker compose exec hddstats python -m hddstats send-test
 ```
+
+The status should have `"ok": true`.
 
 Without the `caddy` profile the service listens on `127.0.0.1:8088`: put your own reverse proxy with TLS in front of it, see [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile). Ports 80 and 443 must be open for the free certificate.
 
@@ -124,25 +136,42 @@ Without the `caddy` profile the service listens on `127.0.0.1:8088`: put your ow
 
 ```bash
 podman build -t localhost/desktop-hdd-stats .
-install -m 600 .env.example /etc/desktop-hdd-stats.env && nano /etc/desktop-hdd-stats.env   # PG_HOST=postgres
+install -m 600 .env.example /etc/desktop-hdd-stats.env && nano /etc/desktop-hdd-stats.env
 install -d /etc/desktop-hdd-stats && install -m 755 deploy/postgres/init-grafana-role.sh /etc/desktop-hdd-stats/
 install -m 644 deploy/quadlet/* /etc/containers/systemd/
 systemctl daemon-reload && systemctl start hddstats-postgres hddstats
 ```
+
+Run these commands as root. In `/etc/desktop-hdd-stats.env` keep `PG_HOST=postgres` and fill in the password and the Telegram settings.
 
 Your own PostgreSQL instead of `hddstats-postgres`: make a database and an owner role, set `PG_HOST`, `PG_DB`, `PG_USER`, `PG_PASSWORD`. The service makes its tables itself at every start.
 
 <a id="en-podman-compose"></a>
 ### 🦭 Or with Podman compose
 
-The same `compose.yaml`. `podman compose` runs docker-compose or podman-compose, whichever is installed. With docker-compose, start the Podman socket first. The image is built by `podman build`, so the build does not depend on the provider; `--format docker` keeps the health check of the image (the OCI format has none):
+The same `compose.yaml`. `podman compose` runs docker-compose or podman-compose, whichever is installed. With docker-compose, start the Podman socket first:
 
 ```bash
-systemctl enable --now podman.socket      # rootful; rootless: systemctl --user enable --now podman.socket
+systemctl enable --now podman.socket
+```
+
+With rootless Podman use this command instead:
+
+```bash
+systemctl --user enable --now podman.socket
+```
+
+Then build the image and start the containers:
+
+```bash
 cp .env.example .env && chmod 600 .env && nano .env
 podman build --format docker -t desktop-hdd-stats -f Containerfile .
-podman compose up -d                      # add --profile caddy for Caddy
+podman compose up -d
 ```
+
+- The image is built by `podman build`, so the build does not depend on the provider.
+- `--format docker` keeps the health check of the image (the OCI format has none).
+- To start Caddy too, use `podman compose --profile caddy up -d`.
 
 <a id="en-docker-run"></a>
 ### 🐳 Or with Docker, without compose
@@ -164,10 +193,10 @@ docker run -d --name hddstats --network hddstats --restart unless-stopped --env-
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --memory 192m --pids-limit 64 \
   --log-opt max-size=2m --log-opt max-file=3 \
   desktop-hdd-stats
-curl -s http://127.0.0.1:9888/status                    # "ok": true
+curl -s http://127.0.0.1:9888/status
 ```
 
-The health check of the service comes from the image. Caddy: run `caddy:2-alpine` with [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile) on the same network, or use your own reverse proxy.
+The last command should answer with `"ok": true`. The health check of the service comes from the image. Caddy: run `caddy:2-alpine` with [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile) on the same network, or use your own reverse proxy.
 
 <a id="en-podman-run"></a>
 ### 🦭 Or with Podman, without Quadlet
@@ -205,9 +234,11 @@ On the PC (Debian, Ubuntu, Fedora and similar, with systemd and Python 3.9+), fr
 
 ```bash
 printf '%s\n' '<key of my-pc>' | sudo bash agent/install.sh --host my-pc --url https://hdd.example.com/api/v1/report
-sudo systemctl start hdd-agent.service       # the first report now, not in 10 minutes
+sudo systemctl start hdd-agent.service
 sudo hdd-agent status
 ```
+
+The second command sends the first report now, not in 10 minutes. The third one shows the state of the agent.
 
 <p align="center"><img src="docs/terminal-agent.svg" alt="Animated terminal: install the agent, first report, disk table, spool after a network outage, flush" width="90%"><br><sub>On the PC: install, the first report, <code>hdd-agent print</code>, then <code>status</code> with reports waiting in the spool after an outage and <code>flush</code>. A still frame: <a href="docs/terminal-agent.png">terminal-agent.png</a>.</sub></p>
 
@@ -217,12 +248,14 @@ The installer puts `smartmontools` in place if it is missing, the agent into `/u
 ## 📊 Grafana
 
 1. Prometheus: add [deploy/prometheus/scrape.yml](deploy/prometheus/scrape.yml) (job `desktop-hdd-stats`), optional alert rules in [deploy/prometheus/alerts.yml](deploy/prometheus/alerts.yml).
-2. PostgreSQL data source: the role `GRAFANA_ROLE` (`hddstats_grafana`) can only read, and it never sees the hashes of the PC keys. With compose it is made on the first start if `GRAFANA_DB_PASSWORD` is set; for an existing database:
+2. PostgreSQL data source: the role `GRAFANA_ROLE` (`hddstats_grafana`) can only read, and it never sees the hashes of the PC keys. With compose it is made on the first start if `GRAFANA_DB_PASSWORD` is set; for an existing database run this:
    ```sql
    CREATE ROLE hddstats_grafana LOGIN PASSWORD '...';
    GRANT CONNECT ON DATABASE hddstats TO hddstats_grafana;
-   GRANT USAGE ON SCHEMA public TO hddstats_grafana;   -- SELECT on the tables comes from the service
+   GRANT USAGE ON SCHEMA public TO hddstats_grafana;
    ```
+   The service grants `SELECT` on the tables itself at every start, so restart it after this.
+
    Grafana must reach PostgreSQL: in [compose.yaml](compose.yaml) uncomment the `ports` of `postgres`, or put Grafana into the same network.
 3. Import [dashboards/desktop-hdd-en.json](dashboards/desktop-hdd-en.json) (or `-ru.json`), then choose the two data sources and your time zone at the top of the dashboard.
 
@@ -237,7 +270,7 @@ On the dashboard: state of the service; what the problems of the last 7 days are
 
 Server (`.env` or `/etc/desktop-hdd-stats.env`):
 
-| Setting | Default | |
+| Setting | Default | Meaning |
 |---|---|---|
 | `PG_HOST`, `PG_PORT`, `PG_DB`, `PG_USER`, `PG_PASSWORD` | `postgres`, 5432, `hddstats`, `hddstats`, — | the database |
 | `GRAFANA_ROLE` | `hddstats_grafana` | read-only role that gets SELECT; empty = none |
@@ -246,22 +279,22 @@ Server (`.env` or `/etc/desktop-hdd-stats.env`):
 | `TV_URL`, `TV_TOKEN` | — | optional alert gateway (`POST ${TV_URL}/v1/send`, e.g. telegram-visord-notify); alerts go there as service `desktop-hdd-stats <version>` signed with the PC name, self-test progress always goes straight to the bot |
 | `TV_FALLBACK_AFTER` | `600` | gateway down longer than this (seconds) → straight to the bot with a note |
 | `UI_LANG` | `en` | `en` or `ru` |
-| `DISPLAY_TZ` | `UTC` | time zone of the times in the messages |
+| `DISPLAY_TZ` | `UTC` | time zone of the times in the messages, for example `Europe/Berlin` |
 | `OVERHEAT_C`, `OVERHEAT_CLEAR_C` | `55`, `50` | overheat, and back to normal |
-| `INGEST_PORT`, `STATUS_PORT`, `BIND` | `8088`, `9888`, `0.0.0.0` | |
+| `INGEST_PORT`, `STATUS_PORT`, `BIND` | `8088`, `9888`, `0.0.0.0` | port for reports; port for `/health`, `/status`, `/metrics`; address to listen on |
 | `REAL_IP_HEADER` | `X-Forwarded-For` | the address of the PC is the last entry of this header, the one your proxy adds. While it is set, port 8088 must be reachable only through the proxy. Empty = the TCP peer, for PCs that connect directly |
-| `ONLINE_WINDOW_S` | `1500` | a PC is online if its report is newer |
+| `ONLINE_WINDOW_S` | `1500` | a PC is online if its report is not older than so many seconds |
 | `RATE_PER_MIN` | `30` | reports per minute from one PC |
-| `RAW_RETENTION_DAYS`, `SAMPLE_RETENTION_DAYS`, `REPORT_RETENTION_DAYS`, `NOTIFY_RETENTION_DAYS` | `90`, `730`, `400`, `180` | how long to keep full smartctl outputs, chart points, reports, messages. Events, self-tests, boots: forever |
+| `RAW_RETENTION_DAYS`, `SAMPLE_RETENTION_DAYS`, `REPORT_RETENTION_DAYS`, `NOTIFY_RETENTION_DAYS` | `90`, `730`, `400`, `180` | how many days to keep full smartctl outputs, chart points, reports, messages. Events, self-tests, boots: forever |
 
 Agent (`/etc/hdd-agent.env`):
 
-| Setting | Default | |
+| Setting | Default | Meaning |
 |---|---|---|
 | `HDD_URL`, `HDD_HOST`, `HDD_TOKEN` | — | where to send, the name and the key of this PC |
 | `HDD_SELFTEST_DAYS` | `1` | short self-test once in so many days |
-| `HDD_SELFTEST_EXCLUDE` | `^nvme` | regular expression of disks without self-test; empty = test all |
-| `HDD_SELFTEST_MIN_UPTIME_S` | `120` | not earlier after boot |
+| `HDD_SELFTEST_EXCLUDE` | `^nvme` | regular expression of disks without self-test; empty = test all, NVMe too |
+| `HDD_SELFTEST_MIN_UPTIME_S` | `120` | not earlier than so many seconds after boot |
 | `HDD_KERNEL_IO` | `1` | look for disk I/O errors in the kernel log |
 
 <a id="en-commands"></a>
@@ -269,7 +302,7 @@ Agent (`/etc/hdd-agent.env`):
 
 Server: `python -m hddstats <command>` in the container.
 
-| Command | |
+| Command | What it does |
 |---|---|
 | `host-add <name>` | new PC, prints its key once |
 | `host-rotate <name>` | new key instead of the old one |
@@ -298,12 +331,12 @@ More in [SECURITY.md](SECURITY.md), including how to report a vulnerability.
 ## 🧹 Update and remove
 
 - Server: `git pull && docker compose up -d --build`. Remove: `docker compose down` (add `-v` to delete the database).
-- PC: run `sudo bash agent/install.sh --host my-pc --keep-token` from the new copy. Remove: `sudo bash agent/uninstall.sh` (`--purge` also deletes the settings, the state and the queue).
+- PC: run `sudo bash agent/install.sh --host my-pc --keep-token` from the new copy. Remove: `sudo bash agent/uninstall.sh`. The settings with the key are deleted too, the state and the queue stay; `--purge` deletes them as well.
 
 <a id="en-problems"></a>
 ## ❓ Problems
 
-| | |
+| Problem | What to do |
 |---|---|
 | `sudo hdd-agent status` shows a queue | the server can't be reached or refuses: `journalctl -u hdd-agent -n 30` shows the answer |
 | 401 | wrong key: `host-rotate` on the server, then `install.sh --host … --url …` with the new key |
@@ -324,7 +357,7 @@ More in [SECURITY.md](SECURITY.md), including how to report a vulnerability.
 
 - **Агент** на каждом ПК с Linux: один файл на Python, кроме `smartmontools` ничего не нужно. Раз в 10 минут читает `smartctl --json`, спящие диски не будит и отправляет отчёт по HTTPS. Если сервер недоступен, отчёты ждут на диске (около трёх недель).
 - **Сервис** на вашем сервере (контейнер): принимает отчёты, хранит историю, пишет в Telegram и отдаёт метрики в Prometheus.
-- Веб-страницы нет: сервер отвечает только на `POST /api/v1/report` с ключом ПК. Токен бота Telegram — только на сервере.
+- Веб-страницы нет: сервер отвечает только на `POST /api/v1/report` с ключом ПК. Токен бота Telegram есть только на сервере.
 
 <a id="ru-what"></a>
 ## ✨ О чём пишет
@@ -347,9 +380,11 @@ More in [SECURITY.md](SECURITY.md), including how to report a vulnerability.
 
 <p align="center"><img src="docs/example-ru.png" alt="Пример сообщений" width="70%"></p>
 
-В первой строке алерта — ПК, у каждого диска — хвост серийного номера (`sda WD10EZEX-00WN4A0 №…AL0005`) и на сколько вырос счётчик (`0 → 2 (+2)`), в конце — строка 👉 «что делать»: скопировать данные и запустить длинный самотест, проверить кабель или порт, питание, охлаждение, готовить замену. В итоге самотеста — когда следующий. В подписи — версия: `desktop-hdd-stats 1.4.0 · my-pc · smart-alert · 21:40`.
+В первой строке алерта указан ПК. У каждого диска виден хвост серийного номера (`sda WD10EZEX-00WN4A0 №…AL0005`) и на сколько вырос счётчик (`0 → 2 (+2)`). Последняя строка, с 👉, говорит, что делать: скопировать данные и запустить длинный самотест, проверить кабель или порт, питание, охлаждение, готовить замену.
 
-Отчёты, пришедшие с опозданием (ПК был без сети), помечаются «🕓 собрано …, доставлено с опозданием». Язык сообщений — английский или русский (`UI_LANG`). О включениях ПК сообщений нет, они на дашборде.
+В итоге самотеста сказано, когда следующий. В подписи указана версия: `desktop-hdd-stats 1.4.0 · my-pc · smart-alert · 21:40`.
+
+Отчёты, пришедшие с опозданием (ПК был без сети), помечаются «🕓 собрано …, доставлено с опозданием». Сообщения на английском или русском (`UI_LANG`). О включениях ПК сообщений нет, они на дашборде.
 
 <p align="center"><img src="docs/alerts-chat-ru.png" alt="Чат Telegram с алертами: серьёзная проблема с диском, ошибки ввода-вывода в ядре, диск пропал и вернулся" width="80%"><br><sub>Чат с ботом: растут плохие сектора (критично), ошибки ввода-вывода в журнале ядра, диск пропал и вернулся.</sub></p>
 
@@ -358,9 +393,23 @@ More in [SECURITY.md](SECURITY.md), including how to report a vulnerability.
 
 <p align="center"><img src="docs/architecture.png" alt="Как устроено: агент на каждом ПК, очередь, обратный прокси, сервис, PostgreSQL, Telegram, Prometheus и Grafana" width="100%"></p>
 
-Подписи на схеме — по-английски, текстом она есть [в английской части](#en-how). Коротко:
+То же текстом:
 
-- ПК → очередь на диске → `POST https://hdd.example.com/api/v1/report` → обратный прокси с TLS (есть пример для Caddy: открыт только приём, остальное 404) → сервис `:8088` → PostgreSQL, Telegram (очередь с повторами), `/metrics` на `:9888` → Prometheus → Grafana.
+```
+ПК: hdd-agent (таймер systemd, root)              smartd (-a -C 197+ -U 198+ -R 5!)
+     │ раз в 10 минут: smartctl --json -x -n standby │ хук run.d → hdd-agent smartd-event
+     ▼                                               ▼
+   очередь /var/spool/hdd-agent (ждёт, пока сервер недоступен)
+     │ POST https://hdd.example.com/api/v1/report  (ключ ПК, gzip)
+     ▼
+обратный прокси с TLS (есть пример для Caddy): только POST /api/v1/report, остальное → 404
+     ▼
+desktop-hdd-stats  :8088 отчёты   :9888 /health /status /metrics
+     ├─▶ PostgreSQL: ПК, включения, диски, история значений, самотесты, события, очередь Telegram
+     ├─▶ Telegram (очередь с повторами)
+     └─▶ Prometheus ─▶ Grafana (dashboards/desktop-hdd-en.json, -ru.json)
+```
+
 - Самотест короткий (около 2 минут, диск продолжает работать), раз в сутки, через 2 минуты после включения. NVMe по умолчанию пропускаются: многие из них не завершают самотест, пока ПК занят. SMART у них всё равно читается.
 - Ключ ПК хранится только как SHA-256. У каждого отчёта свой id: повтор из очереди не считается дважды.
 - Метрики названы как у [smartctl_exporter](https://github.com/prometheus-community/smartctl_exporter) (`smartctl_device_*`), с меткой `host` = ПК.
@@ -372,17 +421,27 @@ More in [SECURITY.md](SECURITY.md), including how to report a vulnerability.
 
 ```bash
 git clone https://github.com/play4cake/desktop-hdd-stats && cd desktop-hdd-stats
-cp .env.example .env && chmod 600 .env && nano .env     # PG_PASSWORD, TG_BOT_TOKEN, TG_CHAT_ID, UI_LANG=ru, HDD_DOMAIN
-docker compose --profile caddy up -d --build            # PostgreSQL, сервис и Caddy с бесплатным сертификатом
-curl -s http://127.0.0.1:9888/status                    # "ok": true
+cp .env.example .env && chmod 600 .env && nano .env
+docker compose --profile caddy up -d --build
+```
+
+- В `.env` заполните `PG_PASSWORD`, `TG_BOT_TOKEN`, `TG_CHAT_ID`, `UI_LANG` (`en` или `ru`) и `HDD_DOMAIN`.
+- Последняя команда запускает PostgreSQL, сервис и Caddy с бесплатным сертификатом.
+
+Проверьте сервис и отправьте пробное сообщение в Telegram:
+
+```bash
+curl -s http://127.0.0.1:9888/status
 docker compose exec hddstats python -m hddstats send-test
 ```
 
+В ответе status должно быть `"ok": true`.
+
 Без профиля `caddy` сервис слушает `127.0.0.1:8088`: поставьте перед ним свой обратный прокси с TLS, см. [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile). Для бесплатного сертификата должны быть открыты порты 80 и 443.
 
-<p align="center"><img src="docs/terminal-server.png" alt="Терминал: docker compose up, host-add, журнал сервера, host-list и /status" width="90%"><br><sub>Сервер: запуск, ключ для нового ПК, журнал (в первой строке — версия и куда уходят сообщения), список ПК, <code>/status</code>.</sub></p>
+<p align="center"><img src="docs/terminal-server.png" alt="Терминал: docker compose up, host-add, журнал сервера, host-list и /status" width="90%"><br><sub>Сервер: запуск, ключ для нового ПК, журнал (в первой строке версия и куда уходят сообщения), список ПК, <code>/status</code>.</sub></p>
 
-**Готовый образ.** Каждый релиз публикуется и в GitHub Container Registry: `ghcr.io/play4cake/desktop-hdd-stats:<версия>` (и `:latest`). Входить в реестр не нужно. Чтобы не собирать образ, скачайте его (`docker pull ghcr.io/play4cake/desktop-hdd-stats:1.4.1` или `podman pull …`) и подставьте это имя вместо собранного локально `desktop-hdd-stats` — в `compose.yaml` (`image:`, без `--build`) или в командах ниже.
+**Готовый образ.** Каждый релиз публикуется и в GitHub Container Registry: `ghcr.io/play4cake/desktop-hdd-stats:<версия>` (и `:latest`). Входить в реестр не нужно. Чтобы не собирать образ, скачайте его (`docker pull ghcr.io/play4cake/desktop-hdd-stats:1.4.1` или `podman pull …`) и подставьте это имя вместо собранного локально `desktop-hdd-stats`: в `compose.yaml` (`image:`, без `--build`) или в командах ниже.
 
 **Подпись образа.** Начиная с 1.4.1 у каждого опубликованного образа есть подписанная аттестация происхождения сборки (SLSA): она подтверждает, что образ собран процессом релиза этого репозитория из коммита с тегом. Проверка: `gh attestation verify oci://ghcr.io/play4cake/desktop-hdd-stats:1.4.1 --repo play4cake/desktop-hdd-stats` (GitHub CLI; дайджест образа сверяется с аттестацией).
 
@@ -391,25 +450,42 @@ docker compose exec hddstats python -m hddstats send-test
 
 ```bash
 podman build -t localhost/desktop-hdd-stats .
-install -m 600 .env.example /etc/desktop-hdd-stats.env && nano /etc/desktop-hdd-stats.env   # PG_HOST=postgres
+install -m 600 .env.example /etc/desktop-hdd-stats.env && nano /etc/desktop-hdd-stats.env
 install -d /etc/desktop-hdd-stats && install -m 755 deploy/postgres/init-grafana-role.sh /etc/desktop-hdd-stats/
 install -m 644 deploy/quadlet/* /etc/containers/systemd/
 systemctl daemon-reload && systemctl start hddstats-postgres hddstats
 ```
+
+Команды выполняются от root. В `/etc/desktop-hdd-stats.env` оставьте `PG_HOST=postgres` и впишите пароль и настройки Telegram.
 
 Свой PostgreSQL вместо `hddstats-postgres`: создайте базу и роль-владельца, задайте `PG_HOST`, `PG_DB`, `PG_USER`, `PG_PASSWORD`. Таблицы сервис создаёт сам при каждом старте.
 
 <a id="ru-podman-compose"></a>
 ### 🦭 Или с Podman compose
 
-Тот же `compose.yaml`. `podman compose` запускает docker-compose или podman-compose — какой установлен. Для docker-compose сначала включите сокет Podman. Образ собирает `podman build`, поэтому сборка не зависит от провайдера; `--format docker` сохраняет проверку здоровья из образа (в формате OCI её нет):
+Тот же `compose.yaml`. `podman compose` запускает docker-compose или podman-compose, смотря что установлено. Для docker-compose сначала включите сокет Podman:
 
 ```bash
-systemctl enable --now podman.socket      # rootful; rootless: systemctl --user enable --now podman.socket
+systemctl enable --now podman.socket
+```
+
+Если Podman запущен без root, вместо этого нужна такая команда:
+
+```bash
+systemctl --user enable --now podman.socket
+```
+
+Потом соберите образ и запустите контейнеры:
+
+```bash
 cp .env.example .env && chmod 600 .env && nano .env
 podman build --format docker -t desktop-hdd-stats -f Containerfile .
-podman compose up -d                      # с --profile caddy — ещё и Caddy
+podman compose up -d
 ```
+
+- Образ собирает `podman build`, поэтому сборка не зависит от провайдера.
+- `--format docker` сохраняет проверку здоровья из образа (в формате OCI её нет).
+- Чтобы запустить и Caddy, выполните `podman compose --profile caddy up -d`.
 
 <a id="ru-docker-run"></a>
 ### 🐳 Или с Docker без compose
@@ -431,10 +507,10 @@ docker run -d --name hddstats --network hddstats --restart unless-stopped --env-
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --memory 192m --pids-limit 64 \
   --log-opt max-size=2m --log-opt max-file=3 \
   desktop-hdd-stats
-curl -s http://127.0.0.1:9888/status                    # "ok": true
+curl -s http://127.0.0.1:9888/status
 ```
 
-Проверка здоровья сервиса встроена в образ. Caddy: запустите `caddy:2-alpine` с [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile) в той же сети или поставьте свой обратный прокси.
+В ответе последней команды должно быть `"ok": true`. Проверка здоровья сервиса встроена в образ. Caddy: запустите `caddy:2-alpine` с [deploy/caddy/Caddyfile](deploy/caddy/Caddyfile) в той же сети или поставьте свой обратный прокси.
 
 <a id="ru-podman-run"></a>
 ### 🦭 Или с Podman без Quadlet
@@ -472,39 +548,88 @@ docker compose exec hddstats python -m hddstats host-add my-pc
 
 ```bash
 printf '%s\n' '<ключ my-pc>' | sudo bash agent/install.sh --host my-pc --url https://hdd.example.com/api/v1/report
-sudo systemctl start hdd-agent.service       # первый отчёт сейчас, а не через 10 минут
+sudo systemctl start hdd-agent.service
 sudo hdd-agent status
 ```
 
+Вторая команда отправляет первый отчёт сразу, а не через 10 минут. Третья показывает состояние агента.
+
 <p align="center"><img src="docs/terminal-agent.svg" alt="Анимированный терминал: установка агента, первый отчёт, таблица дисков, очередь после обрыва сети, flush" width="90%"><br><sub>На ПК: установка, первый отчёт, <code>hdd-agent print</code>, затем <code>status</code> с отчётами в очереди после обрыва сети и <code>flush</code>. Статичный кадр: <a href="docs/terminal-agent.png">terminal-agent.png</a>.</sub></p>
 
-Установщик ставит `smartmontools`, если их нет, агент в `/usr/local/sbin/hdd-agent`, настройки в `/etc/hdd-agent.env` (root, 600) и таймер: через 2 минуты после включения, потом каждые 10 минут. На Debian и Ubuntu подключает и `smartd` (одна строка `DEVICESCAN`, прежний файл сохраняется в `/var/lib/hdd-agent/smartd.conf.orig`). Ключ идёт через stdin — его не видно в списке процессов и в истории оболочки.
+Установщик ставит `smartmontools`, если их нет, агент в `/usr/local/sbin/hdd-agent`, настройки в `/etc/hdd-agent.env` (root, 600) и таймер: через 2 минуты после включения, потом каждые 10 минут. На Debian и Ubuntu подключает и `smartd` (одна строка `DEVICESCAN`, прежний файл сохраняется в `/var/lib/hdd-agent/smartd.conf.orig`). Ключ идёт через stdin, поэтому его не видно в списке процессов и в истории оболочки.
 
 <a id="ru-grafana"></a>
 ## 📊 Grafana
 
 1. Prometheus: добавьте [deploy/prometheus/scrape.yml](deploy/prometheus/scrape.yml) (job `desktop-hdd-stats`), при желании правила оповещений [deploy/prometheus/alerts.yml](deploy/prometheus/alerts.yml).
-2. Источник PostgreSQL: роль `GRAFANA_ROLE` (`hddstats_grafana`) только читает и не видит хеши ключей ПК. С compose она создаётся при первом старте, если задан `GRAFANA_DB_PASSWORD`; для готовой базы — SQL [в английской части](#en-grafana). Grafana должна доставать до PostgreSQL: раскомментируйте `ports` у `postgres` в [compose.yaml](compose.yaml) или подключите Grafana к той же сети.
-3. Импортируйте [dashboards/desktop-hdd-ru.json](dashboards/desktop-hdd-ru.json) и выберите вверху два источника данных и свой часовой пояс.
+2. Источник PostgreSQL: роль `GRAFANA_ROLE` (`hddstats_grafana`) только читает и не видит хеши ключей ПК. С compose она создаётся при первом старте, если задан `GRAFANA_DB_PASSWORD`; для готовой базы выполните:
+   ```sql
+   CREATE ROLE hddstats_grafana LOGIN PASSWORD '...';
+   GRANT CONNECT ON DATABASE hddstats TO hddstats_grafana;
+   GRANT USAGE ON SCHEMA public TO hddstats_grafana;
+   ```
+   Право `SELECT` на таблицы сервис выдаёт сам при каждом старте, поэтому после этого перезапустите его.
+
+   Grafana должна доставать до PostgreSQL: раскомментируйте `ports` у `postgres` в [compose.yaml](compose.yaml) или подключите Grafana к той же сети.
+3. Импортируйте [dashboards/desktop-hdd-ru.json](dashboards/desktop-hdd-ru.json) (или `-en.json`) и выберите вверху два источника данных и свой часовой пояс.
 
 На дашборде: состояние сервиса; что за проблемы были за 7 дней, с подробностями и подсказкой, что делать; ПК с железом, временем работы по дням и сеансами; все диски со значениями SMART в цвете; температура, плохие сектора, CRC-ошибки и запись на графиках; самотесты и журналы самих дисков; события; сообщения Telegram.
 
-<p align="center"><img src="docs/dashboard-overview.png" alt="Дашборд Grafana: состояние сервиса, итоги по дискам, таблица проблем и температура дисков за 7 дней" width="100%"><br><sub>Верх дашборда: сервис, итоги, что за проблемы и что делать, история температуры (разрыв — ПК был выключен).</sub></p>
+<p align="center"><img src="docs/dashboard-overview.png" alt="Дашборд Grafana: состояние сервиса, итоги по дискам, таблица проблем и температура дисков за 7 дней" width="100%"><br><sub>Верх дашборда: сервис, итоги, что за проблемы и что делать, история температуры (разрыв значит, что ПК был выключен).</sub></p>
 
-<p align="center"><img src="docs/dashboard-disks.png" alt="Дашборд Grafana: таблица всех дисков со значениями SMART в цвете, температура сейчас и плохие сектора на графике" width="100%"><br><sub>Диски: последнее состояние SMART каждого диска, температура сейчас, плохие сектора 5 + 197 + 198 на графике. Иллюстрации с вымышленными данными, подписи — как в английском дашборде.</sub></p>
+<p align="center"><img src="docs/dashboard-disks.png" alt="Дашборд Grafana: таблица всех дисков со значениями SMART в цвете, температура сейчас и плохие сектора на графике" width="100%"><br><sub>Диски: последнее состояние SMART каждого диска, температура сейчас, плохие сектора 5 + 197 + 198 на графике. Иллюстрации с вымышленными данными, подписи как в английском дашборде.</sub></p>
 
 <a id="ru-settings"></a>
 ## ⚙️ Настройки
 
-Таблицы — [в английской части](#en-settings), названия одинаковые. Главное: `PG_PASSWORD`, `TG_BOT_TOKEN`, `TG_CHAT_ID` (или шлюз алертов `TV_URL` / `TV_TOKEN` / `TV_FALLBACK_AFTER`), `UI_LANG=ru`, `DISPLAY_TZ` (например `Europe/Moscow`), пороги `OVERHEAT_C` / `OVERHEAT_CLEAR_C`. У агента: `HDD_SELFTEST_DAYS`, `HDD_SELFTEST_EXCLUDE` (пусто — тестировать и NVMe).
+Сервер (`.env` или `/etc/desktop-hdd-stats.env`):
+
+| Настройка | По умолчанию | Что значит |
+|---|---|---|
+| `PG_HOST`, `PG_PORT`, `PG_DB`, `PG_USER`, `PG_PASSWORD` | `postgres`, 5432, `hddstats`, `hddstats`, — | база данных |
+| `GRAFANA_ROLE` | `hddstats_grafana` | роль только для чтения, которой выдаётся SELECT; пусто = никакой |
+| `TG_BOT_TOKEN`, `TG_CHAT_ID` | — | Telegram; пусто = без сообщений |
+| `TG_DRY_RUN` | `0` | `1` = писать сообщения в журнал, а не отправлять |
+| `TV_URL`, `TV_TOKEN` | — | необязательный шлюз алертов (`POST ${TV_URL}/v1/send`, например telegram-visord-notify); алерты уходят туда от имени сервиса `desktop-hdd-stats <версия>` с именем ПК в подписи, ход самотеста всегда идёт сразу ботом |
+| `TV_FALLBACK_AFTER` | `600` | шлюз недоступен дольше стольких секунд → сразу ботом, с пометкой |
+| `UI_LANG` | `en` | `en` или `ru` |
+| `DISPLAY_TZ` | `UTC` | часовой пояс времени в сообщениях, например `Europe/Berlin` |
+| `OVERHEAT_C`, `OVERHEAT_CLEAR_C` | `55`, `50` | перегрев и возврат к норме |
+| `INGEST_PORT`, `STATUS_PORT`, `BIND` | `8088`, `9888`, `0.0.0.0` | порт для отчётов; порт для `/health`, `/status`, `/metrics`; адрес, на котором слушать |
+| `REAL_IP_HEADER` | `X-Forwarded-For` | адресом ПК считается последняя запись этого заголовка, её добавляет ваш прокси. Пока он задан, порт 8088 должен быть доступен только через прокси. Пусто = адрес TCP-соединения, для ПК, которые подключаются напрямую |
+| `ONLINE_WINDOW_S` | `1500` | ПК онлайн, если его отчёт не старше стольких секунд |
+| `RATE_PER_MIN` | `30` | отчётов в минуту от одного ПК |
+| `RAW_RETENTION_DAYS`, `SAMPLE_RETENTION_DAYS`, `REPORT_RETENTION_DAYS`, `NOTIFY_RETENTION_DAYS` | `90`, `730`, `400`, `180` | сколько дней хранить полный вывод smartctl, точки графиков, отчёты, сообщения. События, самотесты, включения хранятся всегда |
+
+Агент (`/etc/hdd-agent.env`):
+
+| Настройка | По умолчанию | Что значит |
+|---|---|---|
+| `HDD_URL`, `HDD_HOST`, `HDD_TOKEN` | — | куда отправлять, имя и ключ этого ПК |
+| `HDD_SELFTEST_DAYS` | `1` | короткий самотест раз в столько дней |
+| `HDD_SELFTEST_EXCLUDE` | `^nvme` | регулярное выражение для дисков без самотеста; пусто = тестировать все, и NVMe тоже |
+| `HDD_SELFTEST_MIN_UPTIME_S` | `120` | не раньше стольких секунд после включения |
+| `HDD_KERNEL_IO` | `1` | искать ошибки ввода-вывода дисков в журнале ядра |
 
 <a id="ru-commands"></a>
 ## 🛠️ Команды
 
-Сервер: `python -m hddstats <команда>` в контейнере — `host-add <имя>` (ключ один раз), `host-rotate <имя>`, `host-disable` / `host-enable <имя>`, `host-list`, `send-test`, `migrate`, `version` (`--version`). Первая строка журнала сервера — версия и куда уходят сообщения.
+Сервер: `python -m hddstats <команда>` в контейнере.
 
-ПК: `sudo hdd-agent <команда>` — `status`, `print` (диски, ничего не отправляет), `selftest-now`, `flush` (отправить очередь), `version` (`hdd-agent --version` → `hdd-agent 1.4.1`).
-Каждая строка журнала агента (`journalctl -u hdd-agent`) начинается с версии; последняя строка запуска — итог: диски, события, сколько отчётов ушло на сервер или осталось в очереди.
+| Команда | Что делает |
+|---|---|
+| `host-add <имя>` | новый ПК, ключ печатается один раз |
+| `host-rotate <имя>` | новый ключ вместо старого |
+| `host-disable <имя>`, `host-enable <имя>` | запретить и разрешить отчёты ПК |
+| `host-list` | ПК, диски, последний отчёт |
+| `send-test` | пробное сообщение в Telegram (с `TG_DRY_RUN=1` только в журнал, о чём команда и скажет) |
+| `migrate` | создать или обновить таблицы (делается и при каждом старте) |
+| `version`, `--version` | `desktop-hdd-stats 1.4.1` (настройки не нужны) |
+
+В первой строке журнала сервера видны версия и куда уходят сообщения (`docker compose logs hddstats`).
+
+ПК: `sudo hdd-agent <команда>`: `status`, `print` (диски, ничего не отправляет), `selftest-now`, `flush` (отправить очередь), `version` (`hdd-agent --version` → `hdd-agent 1.4.1`).
+Каждая строка журнала агента (`journalctl -u hdd-agent`) начинается с версии; в последней строке запуска итог: диски, события, сколько отчётов ушло на сервер или осталось в очереди.
 
 <a id="ru-safety"></a>
 ## 🔒 Безопасность
@@ -514,18 +639,18 @@ sudo hdd-agent status
 - Ключи ПК хранятся только как SHA-256, роль Grafana их не читает.
 - Агент работает от root (так нужно smartctl), с `ProtectSystem`, `ProtectHome`, `PrivateTmp` и фоновым приоритетом ввода-вывода. Самотест на спящем диске не запускает и диск не будит.
 
-Подробнее — в [SECURITY.md](SECURITY.md) (на английском), там же — как сообщить об уязвимости.
+Подробнее в [SECURITY.md](SECURITY.md) (на английском). Там же сказано, как сообщить об уязвимости.
 
 <a id="ru-remove"></a>
 ## 🧹 Обновить и удалить
 
-- Сервер: `git pull && docker compose up -d --build`. Удалить: `docker compose down` (с `-v` — вместе с базой).
-- ПК: из новой копии `sudo bash agent/install.sh --host my-pc --keep-token`. Удалить: `sudo bash agent/uninstall.sh` (`--purge` — ещё настройки, состояние и очередь).
+- Сервер: `git pull && docker compose up -d --build`. Удалить: `docker compose down` (с `-v` удалится и база).
+- ПК: запустите из новой копии `sudo bash agent/install.sh --host my-pc --keep-token`. Удалить: `sudo bash agent/uninstall.sh`. Настройки с ключом тоже удалятся, состояние и очередь останутся; `--purge` удалит и их.
 
 <a id="ru-problems"></a>
 ## ❓ Если что-то не так
 
-| | |
+| Проблема | Что делать |
 |---|---|
 | `sudo hdd-agent status` показывает очередь | сервер недоступен или отказывает: ответ виден в `journalctl -u hdd-agent -n 30` |
 | 401 | неверный ключ: `host-rotate` на сервере, потом `install.sh --host … --url …` с новым ключом |
