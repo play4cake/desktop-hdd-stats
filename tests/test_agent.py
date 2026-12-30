@@ -1,11 +1,13 @@
 """PC agent: self-test logic, spool, kernel log, a full tick with fake smartctl and network (no root, no disks)."""
 import copy
 import gzip
+import http.server
 import json
 import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 
@@ -21,6 +23,7 @@ class AgentTest(unittest.TestCase):
             f.write("HDD_URL=https://example.invalid/api/v1/report\nHDD_HOST=desktop-test\nHDD_TOKEN='tok'\n")
         self.a = load_agent(self.state, self.spool)
         self.posted = []
+        self.real_post = self.a.post
         self.a.post = lambda conf, body: (self.posted.append(json.loads(gzip.decompress(body))) or (200, ""))
         self.calls = []
         self.a.run = self.fake_run
@@ -163,6 +166,86 @@ class AgentTest(unittest.TestCase):
         ev = self.a.kernel_errors(st)
         self.assertEqual(ev["total"], 3)
         self.assertEqual(ev["by_dev"], {"ata5.00": 1, "sdb": 2})
+
+    def test_redirect_not_followed(self):
+        seen = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen.append((self.path, self.headers.get("Authorization")))
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(302)
+                self.send_header("Location", "/other")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def do_GET(self):
+                seen.append((self.path, self.headers.get("Authorization")))
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            conf = self.conf()
+            conf.url = f"http://127.0.0.1:{srv.server_port}/api/v1/report"
+            code, _ = self.real_post(conf, b"{}")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        self.assertEqual(code, 302)                                          # the report stays in the spool
+        self.assertEqual(seen, [("/api/v1/report", "Bearer tok")])
+
+    def test_broken_logs_model(self):
+        p210 = sample("ata-ssd-patriot-128g.json")
+        p210["ata_smart_error_log"] = {"extended": {"revision": 102, "count": 1670, "table": [{"error_number": 1670}]}}
+        p210["ata_smart_self_test_log"] = {"extended": {"revision": 69, "count": 19, "table": [
+            {"type": {"value": 8, "string": "Reserved (0x08)"}, "lifetime_hours": 224,
+             "status": {"value": 131, "string": "Completed: handling damage??", "passed": False}}]}}
+        self.disks["sdc"] = p210
+        self.a.cmd_tick(self.conf())
+        sent = {d["dev"]: d["smartctl"] for d in self.posted[0]["disks"]}
+        self.assertNotIn("ata_smart_error_log", sent["sdc"])
+        self.assertNotIn("ata_smart_self_test_log", sent["sdc"])
+        self.assertIn("ata_smart_attributes", sent["sdc"])
+        self.assertIn("ata_smart_self_test_log", sent["sda"])               # other disks are untouched
+        ev = self.posted[0]["events"][0]
+        self.assertEqual([d["dev"] for d in ev["disks"]], ["sda"])
+        self.assertIn("sdc", [d["dev"] for d in ev["skipped"]])
+        self.assertNotIn(["smartctl", "-t", "short", "/dev/sdc"], self.calls)
+        self.a.cmd_tick(self.conf())
+        res = {r["dev"]: r["state"] for r in self.posted[1]["events"][0]["results"]}
+        self.assertEqual(res["sdc"], "unsupported")
+
+    def test_broken_logs_setting(self):
+        c = self.conf()
+        self.assertTrue(self.a.broken_logs("Patriot P210 1024GB", c))
+        self.assertFalse(self.a.broken_logs("Patriot Burst Elite", c))
+        self.assertFalse(self.a.broken_logs(None, c))                        # an empty setting does not match everything
+        with open(os.path.join(self.state, "agent.env"), "a") as f:
+            f.write("HDD_BROKEN_LOG_MODELS=burst elite, , Foo X1\n")
+        c = self.conf()
+        self.assertTrue(self.a.broken_logs("Patriot Burst Elite", c))
+        self.assertTrue(self.a.broken_logs("Patriot P210 128GB", c))
+        self.assertFalse(self.a.broken_logs("WDC WD10EZEX-00WN4A0", c))
+
+    def test_smartd_event_broken_logs(self):
+        env = {"SMARTD_DEVICESTRING": "/dev/sda [SAT]", "SMARTD_FAILTYPE": "ErrorCount",
+               "SMARTD_DEVICEINFO": "Patriot P210 128GB, S/N:TEST, FW:HDFED3.2, 128 GB"}
+        os.environ.update(env)
+        try:
+            self.a.cmd_smartd(self.conf())
+            self.assertEqual(self.posted, [])
+            os.environ["SMARTD_FAILTYPE"] = "Health"                         # real problems still go through
+            self.a.cmd_smartd(self.conf())
+        finally:
+            for k in env:
+                os.environ.pop(k, None)
+        self.assertEqual(self.posted[0]["events"][0]["failtype"], "Health")
 
     def test_smartd_event(self):
         os.environ.update(SMARTD_DEVICESTRING="/dev/sda [SAT]", SMARTD_FAILTYPE="CurrentPendingSector",

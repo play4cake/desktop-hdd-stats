@@ -11,7 +11,8 @@
   written with mode `600` too. The PC never holds the Telegram token.
 - **The key is sent** as `Authorization: Bearer` with every report. Use an `https://` address in `HDD_URL`
   (the Caddy profile and `deploy/caddy/Caddyfile` give you one): over plain HTTP anyone on the way can read
-  the key and send reports in the name of that PC.
+  the key and send reports in the name of that PC. The agent does not follow redirects,
+  so the key never goes to an address you did not set.
 - **The server keeps only a SHA-256 of each key.** A lost key can't be read back from the database; make a
   new one with `host-rotate`. The Grafana role can read the disk tables, but not the key column of `hosts`.
 - **The ingest port** (8088) answers only `POST /api/v1/report` with a valid key; any other path or method

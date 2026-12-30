@@ -151,6 +151,28 @@ class StorePgTest(unittest.TestCase):
                    f"has_column_privilege('{ROLE}', 'hosts', 'token_sha256', 'SELECT') AS k")[0]
         self.assertEqual((r["t"], r["n"], r["k"]), (True, True, False))
 
+        # a disk with broken logs: ➖ is not an issue, an old garbage result is cleared
+        ssd = sample("ata-ssd-patriot-128g.json")
+        self.store.host_add("desktop-ssd")
+        bad = dict(ssd, ata_smart_self_test_log={"extended": {"table": [
+            {"type": {"string": "Reserved (0x08)"}, "lifetime_hours": 488,
+             "status": {"string": "Completed: handling damage??", "passed": False}}]}})
+        self.ingest({"sda": wd, "sdc": bad}, host="desktop-ssd")
+        garbage = "SELECT last_selftest_passed AS p, last_selftest_status AS s FROM disks WHERE model LIKE 'Patriot%%'"
+        self.assertIs(self.q(garbage)[0]["p"], False)
+        clean = {k: v for k, v in ssd.items() if k not in ("ata_smart_error_log", "ata_smart_self_test_log")}
+        self.ingest({"sda": wd, "sdc": clean}, host="desktop-ssd", events=[{"type": "selftest_done", "kind": "short",
+                    "started_at": self.t0 + 900, "results": [
+                        {"dev": "sda", "state": "done", "passed": True, "status": "Completed without error"},
+                        {"dev": "sdc", "state": "unsupported"}]}])
+        self.assertEqual(self.q(garbage)[0], {"p": None, "s": None})
+        txt = self.notes()[-1]["text"]
+        self.assertIn("✅ <b>SMART: short self-test — 1/1 passed", txt)
+        self.assertIn("➖ sdc Patriot P210", txt)
+        self.assertIn("└ the firmware keeps no self-test log", txt)
+        run = self.q("SELECT r.* FROM selftest_runs r JOIN hosts h ON h.id = r.host_id WHERE h.name = 'desktop-ssd'")[0]
+        self.assertEqual((run["total"], run["problems"]), (1, 0))
+
         # 10. retention
         out = self.store.retention(datetime.now(timezone.utc) + timedelta(days=1), 0, 0, 10, 10)
         self.assertGreater(out["raw_snapshots"], 0)

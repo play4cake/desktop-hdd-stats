@@ -16,7 +16,7 @@ Commands:
 Log (journalctl -u hdd-agent): every line starts with "hdd-agent X.Y.Z:"; the first line of a run says the command and
   what it does, the last one is the summary: disks, events, how many reports were sent or are still in the spool.
 Settings: /etc/hdd-agent.env (root 600): HDD_URL, HDD_HOST, HDD_TOKEN, HDD_SELFTEST_DAYS, HDD_SELFTEST_EXCLUDE,
-  HDD_SELFTEST_MIN_UPTIME_S, HDD_KERNEL_IO.
+  HDD_SELFTEST_MIN_UPTIME_S, HDD_BROKEN_LOG_MODELS, HDD_KERNEL_IO.
 """
 import fcntl
 import gzip
@@ -34,7 +34,7 @@ import urllib.request
 import uuid
 
 # The same version as the server (hddstats/__init__.py); tests/test_version.py checks that they match.
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 NAME = "hdd-agent"
 # HDD_AGENT_* overrides are for tests
 CONF = os.environ.get("HDD_AGENT_CONF", "/etc/hdd-agent.env")
@@ -49,6 +49,11 @@ REJECTED_KEEP = 20
 HTTP_TIMEOUT = 20
 FLUSH_BUDGET_S = 90                # one spool flush takes no longer than this (the timer must not hang)
 SELFTEST_BOOT_GRACE_S = 6 * 3600   # the first self-test after boot may run this much earlier
+# Models whose firmware returns random data instead of the error and self-test logs. Patriot P210 (HDFED3.2): three reads
+# in a row give three different logs, and a self-test is accepted but never runs. The logs of such disks are dropped and
+# no self-test is started; SMART attributes, the health status and kernel errors work as usual.
+# HDD_BROKEN_LOG_MODELS adds more models.
+BROKEN_LOG_MODELS = ("Patriot P210",)
 SELFTEST_EXTRA_MIN = 30            # result is due by test time + this, otherwise "did not finish"
 # large parts of the smartctl output the server does not need: stripped before sending
 BULKY = ("ata_sct_temperature_history", "ata_log_directory", "nvme_power_states", "nvme_optional_admin_commands",
@@ -87,6 +92,8 @@ class Conf:
         # some NVMe drives never finish a self-test under desktop load, so NVMe is excluded by default
         self.exclude = env.get("HDD_SELFTEST_EXCLUDE", "^nvme")
         self.min_uptime = int(env.get("HDD_SELFTEST_MIN_UPTIME_S", "120") or 120)
+        self.broken_logs = [m.strip().lower() for m in (*BROKEN_LOG_MODELS, *env.get("HDD_BROKEN_LOG_MODELS", "").split(","))
+                            if m.strip()]
         self.kernel_io = env.get("HDD_KERNEL_IO", "1") not in ("0", "no", "false")
 
     def ready(self):
@@ -237,6 +244,11 @@ def supports_selftest(j):
     return _get(j, "ata_smart_data", "capabilities", "self_tests_supported") is not False
 
 
+def broken_logs(model, conf):
+    """The model is on the list of disks with broken logs (part of the name, any case)."""
+    return any(m in str(model or "").lower() for m in conf.broken_logs)
+
+
 def latest_log_entry(j):
     t = (_get(j, "ata_smart_self_test_log", "extended", "table") or _get(j, "ata_smart_self_test_log", "standard", "table")
          or [])
@@ -276,7 +288,7 @@ def schedule_check(seconds):
 
 
 def start_selftest(disks, conf, st, now, boot_id, kind="short"):
-    started, skipped, mins, start_h = [], [], [], {}
+    started, skipped, no_log, mins, start_h = [], [], [], [], {}
     for dev, j in sorted(disks.items()):
         if j is None:
             skipped.append({"dev": dev, "reason": "no response from smartctl"})
@@ -284,6 +296,9 @@ def start_selftest(disks, conf, st, now, boot_id, kind="short"):
             skipped.append({"dev": dev, "reason": "excluded (NVMe)" if dev.startswith("nvme") else "excluded"})
         elif is_standby(j):
             skipped.append({"dev": dev, "reason": "asleep (not woken)"})
+        elif broken_logs(j.get("model_name"), conf):
+            skipped.append({"dev": dev, "reason": "the firmware keeps no self-test log"})
+            no_log.append(dev)
         elif not supports_selftest(j):
             skipped.append({"dev": dev, "reason": "self-test not supported"})
         elif is_running(j):
@@ -303,7 +318,8 @@ def start_selftest(disks, conf, st, now, boot_id, kind="short"):
     report_in = minutes + 3
     if started:
         st["pending_selftest"] = {"kind": kind, "started_at": now, "boot_id": boot_id, "disks": started,
-                                  "start_hours": start_h, "deadline": now + (minutes + SELFTEST_EXTRA_MIN) * 60}
+                                  "start_hours": start_h, "no_log": no_log,
+                                  "deadline": now + (minutes + SELFTEST_EXTRA_MIN) * 60}
         schedule_check(report_in * 60)
     log(f"{kind} self-test: started on {' '.join(started) or '-'}; skipped {len(skipped)}")
     return {"type": "selftest_started", "kind": kind, "started_at": now, "minutes": minutes, "report_in": report_in,
@@ -330,6 +346,7 @@ def selftest_results(pend, disks, running):
             continue
         out.append({"dev": dev, "state": "done", "type": e.get("type"), "status": e.get("status"),
                     "passed": e.get("passed"), "lifetime_hours": e.get("lifetime_hours")})
+    out += [{"dev": d, "state": "unsupported"} for d in pend.get("no_log") or []]
     return out
 
 
@@ -402,12 +419,18 @@ def spool_trim():
         log(f"spool full: dropped {dropped} old snapshots")
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Redirects are not followed: the PC key would go to another address and the report would be lost."""
+    def redirect_request(self, *args):
+        return None
+
+
 def post(conf, body):
     req = urllib.request.Request(conf.url, data=body, method="POST", headers={
         "Content-Type": "application/json", "Content-Encoding": "gzip", "Authorization": f"Bearer {conf.token}",
         "User-Agent": f"hdd-agent/{VERSION}"})
     try:
-        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as r:
+        with urllib.request.build_opener(NoRedirect).open(req, timeout=HTTP_TIMEOUT) as r:
             return r.status, ""
     except urllib.error.HTTPError as e:
         try:
@@ -497,6 +520,10 @@ def cmd_tick(conf, force_selftest=False):
         boot_id, booted_at, uptime = boot()
         new_boot = st.get("boot_id") != boot_id
         disks = {dev: smart(dev) for dev in list_disks()}
+        for j in disks.values():
+            if j is not None and broken_logs(j.get("model_name"), conf):
+                j.pop("ata_smart_error_log", None)
+                j.pop("ata_smart_self_test_log", None)
         events = []
 
         pend = st.get("pending_selftest")
@@ -534,6 +561,10 @@ def cmd_smartd(conf):
     e = os.environ.get
     ev = {"type": "smartd", "device": e("SMARTD_DEVICESTRING") or e("SMARTD_DEVICE") or "?",
           "failtype": e("SMARTD_FAILTYPE") or "?", "message": e("SMARTD_FULLMESSAGE") or e("SMARTD_MESSAGE") or ""}
+    # smartd reads the same logs: on a disk with broken logs these two events are garbage
+    if ev["failtype"] in ("ErrorCount", "SelfTest") and broken_logs(e("SMARTD_DEVICEINFO"), conf):
+        log(f"smartd-event: {ev['device']} {ev['failtype']} - ignored, the disk firmware returns broken logs")
+        return
     boot_id, booted_at, uptime = boot()
     spool_write({"v": 1, "id": str(uuid.uuid4()), "host": conf.host, "agent": VERSION, "kind": "smartd",
                  "collected_at": time.time(), "boot": {"id": boot_id, "booted_at": booted_at, "uptime_s": uptime},

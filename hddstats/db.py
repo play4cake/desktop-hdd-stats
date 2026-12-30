@@ -236,10 +236,10 @@ class Store:
                 vals["last_data_at"] = rep.collected_at
                 vals["attrs"] = Jsonb({str(k): v for k, v in s.attrs.items()})
                 vals["raw"] = Jsonb(j)
-                if s.selftests:
-                    st = s.selftests[0]
-                    vals.update(last_selftest_type=st.test_type, last_selftest_status=st.status,
-                                last_selftest_passed=st.passed, last_selftest_hours=st.lifetime_hours)
+                # an empty log (or one dropped by the agent) clears the previous result
+                last = s.selftests[0] if s.selftests else None
+                vals.update(last_selftest_type=last and last.test_type, last_selftest_status=last and last.status,
+                            last_selftest_passed=last and last.passed, last_selftest_hours=last and last.lifetime_hours)
 
         if prev is None:
             cols = ["disk_key", "last_seen_at", *vals.keys()]
@@ -325,6 +325,9 @@ class Store:
                 status = str(res.get("status") or "")[:80]
                 if state == "running":
                     icon, note = "⏳", t("note_running")
+                elif state == "unsupported":
+                    icon, note = "➖", t("note_unsupported")
+                    status = note
                 elif state == "missing":
                     icon, note = "❓", t("note_missing")
                 elif passed is True:
@@ -336,14 +339,15 @@ class Store:
                     icon, note = "⚠️", status or t("note_aborted")
                 rows.append((icon, self.r.row(d), note))
                 results.append({"dev": dev, "state": state, "passed": passed, "status": status, "icon": icon})
-            bad = sum(1 for r in rows if r[0] != "✅")
+            total = sum(1 for r in rows if r[0] != "➖")      # ➖: a disk without self-tests, not an issue
+            bad = sum(1 for r in rows if r[0] not in ("✅", "➖"))
             c.execute("INSERT INTO selftest_runs (host_id, kind, started_at, finished_at, results, total, problems) "
                       "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (host_id, kind, started_at) DO UPDATE SET "
                       "finished_at = EXCLUDED.finished_at, results = EXCLUDED.results, total = EXCLUDED.total, "
                       "problems = EXCLUDED.problems",
-                      (host["id"], kind, started, rep.collected_at, Jsonb(results), len(rows), bad))
+                      (host["id"], kind, started, rep.collected_at, Jsonb(results), total, bad))
             ctx.events.append((Event("selftest_done", "warning" if bad else "info",
-                                     t("ev_selftest_done", kind=kind, ok=len(rows) - bad, total=len(rows)),
+                                     t("ev_selftest_done", kind=kind, ok=total - bad, total=total),
                                      {"results": results}), None))
             # agents 1.4.0+ send next_at, the time of the next self-test (older agents do not: no "next" line)
             nxt = e.get("next_at")
