@@ -105,8 +105,8 @@ tmp="$(mktemp "${ENV_FILE}.XXXXXX")"
   echo "HDD_URL=${URL}"
   echo "HDD_HOST=${HOST_NAME}"
   echo "HDD_TOKEN=${TOKEN}"
-  echo "# short self-test every N days (on the first tick after boot once it is due)"
-  echo "HDD_SELFTEST_DAYS=7"
+  echo "# short self-test every N days (1 = daily; after boot on the first tick, in 2 minutes)"
+  echo "HDD_SELFTEST_DAYS=1"
   echo "# devices matching this regex get no self-test (SMART is still read): some NVMe drives never finish"
   echo "# a self-test under desktop load"
   echo "HDD_SELFTEST_EXCLUDE=^nvme"
@@ -121,7 +121,7 @@ unset TOKEN
 
 log "writing systemd units"
 cat > "${UNIT_DIR}/hdd-agent.service" <<'UNIT'
-# hdd-agent (install.sh): SMART snapshot -> desktop-hdd-stats, weekly short self-test
+# hdd-agent (install.sh): SMART snapshot -> desktop-hdd-stats, daily short self-test
 [Unit]
 Description=hdd-agent: disk SMART -> desktop-hdd-stats
 Wants=network-online.target

@@ -78,7 +78,7 @@
       <text x="96" y="213">2 min after boot, then every <tspan fill="#7cc4ff" font-weight="bold">10 min</tspan></text>
       <text x="96" y="281" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="12" fill="#d9d2ff">smartctl --json -x -n standby</text>
       <text x="96" y="299">sleeping disks are never woken</text>
-      <text x="96" y="367">every <tspan fill="#7cc4ff" font-weight="bold">7 days</tspan>, NVMe skipped by default</text>
+      <text x="96" y="367">every <tspan fill="#7cc4ff" font-weight="bold">24 hours</tspan>, NVMe skipped by default</text>
       <text x="96" y="435">run.d → smartd-event, <tspan fill="#ff6f7d" font-weight="bold">right away</tspan></text>
       <text x="96" y="503">disk I/O errors: ata, nvme, EXT4</text>
       <text x="96" y="591" font-family="DejaVu Sans Mono, Noto Sans Mono, monospace" font-size="12" fill="#ffe08a">/var/spool/hdd-agent</text>

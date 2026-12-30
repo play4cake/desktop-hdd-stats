@@ -57,6 +57,11 @@ class Renderer:
         return f"<i>{esc(SIGN)} · {esc(host)} · {esc(tag)} · {self.hm(when)}</i>"
 
     @staticmethod
+    def online(host: str) -> str:
+        """The line above the footer of self-test messages: the PC is up and reporting."""
+        return t("pc_online", host=esc(host)) + "\n"
+
+    @staticmethod
     def todo(items) -> str:
         """The "👉 what to do" line from the hints of the events (each hint once, at most three); none -> ""."""
         out: list[str] = []
@@ -112,7 +117,7 @@ class Renderer:
                  esc(" ".join(disks)) if disks else t("selftest_no_disks")]
         for dev, why in skipped:
             lines.append(f"⏭ {esc(dev)} — {esc(texts.reason(why))}")
-        return self.late(started, now) + "\n".join(lines) + "\n" + self.foot(host, f"{kind}-run", now)
+        return self.late(started, now) + "\n".join(lines) + "\n" + self.online(host) + self.foot(host, f"{kind}-run", now)
 
     def selftest_done(self, host: str, kind: str, rows: list[tuple[str, str, str | None]], collected: datetime,
                       now: datetime, next_at: datetime | None = None) -> str:
@@ -133,7 +138,7 @@ class Renderer:
         if next_at:
             tail += t("selftest_next", when=self.day_hm(next_at)) + "\n"
         return (self.late(collected, now) + head + "\n<pre>" + "\n".join(body) + "</pre>\n" + tail
-                + self.foot(host, f"{kind}-report", now))
+                + self.online(host) + self.foot(host, f"{kind}-report", now))
 
     def problems(self, host: str, events: list[Event], collected: datetime, now: datetime) -> str:
         crit = any(e.severity == "critical" for e in events)

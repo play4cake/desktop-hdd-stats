@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="980" height="600" viewBox="0 0 980 600">
   <!-- Animated terminal: installing the agent on a PC and its commands. Output as printed by agent/install.sh and
-       agent/hdd-agent 1.4.1, made-up data. Cycle 14 s; with prefers-reduced-motion everything is shown at once
+       agent/hdd-agent 1.5.0, made-up data. Cycle 14 s; with prefers-reduced-motion everything is shown at once
        (tools/render-images.sh renders the PNG that way). -->
   <style>
     .s { animation-duration: 14s; animation-timing-function: steps(1, end); animation-iteration-count: infinite; animation-fill-mode: both; }
@@ -56,12 +56,12 @@
     </g>
     <text class="s s4" x="26" y="198"><tspan fill="#5ee6a0">$</tspan> sudo systemctl start hdd-agent.service &amp;&amp; journalctl -u hdd-agent -n 2 -o cat</text>
     <g class="s s5">
-      <text x="26" y="217"><tspan fill="#a99be0">hdd-agent 1.4.1:</tspan> tick: SMART snapshot of every disk, send the spool</text>
-      <text x="26" y="236"><tspan fill="#a99be0">hdd-agent 1.4.1:</tspan> tick: 4 disks (1 asleep, 0 not answering); events: none; sent 1 to hdd.example.com, <tspan fill="#5ee6a0">spool empty</tspan></text>
+      <text x="26" y="217"><tspan fill="#a99be0">hdd-agent 1.5.0:</tspan> tick: SMART snapshot of every disk, send the spool</text>
+      <text x="26" y="236"><tspan fill="#a99be0">hdd-agent 1.5.0:</tspan> tick: 4 disks (1 asleep, 0 not answering); events: none; sent 1 to hdd.example.com, <tspan fill="#5ee6a0">spool empty</tspan></text>
     </g>
     <text class="s s6" x="26" y="265"><tspan fill="#5ee6a0">$</tspan> sudo hdd-agent print</text>
     <g class="s s7">
-      <text x="26" y="284"><tspan fill="#a99be0">hdd-agent 1.4.1:</tspan> print: table of the disks, nothing is sent</text>
+      <text x="26" y="284"><tspan fill="#a99be0">hdd-agent 1.5.0:</tspan> print: table of the disks, nothing is sent</text>
       <text x="26" y="303"><tspan fill="#7cc4ff">sda     </tspan> WDC WD10EZEX-00WN4A0     31° 4412 h  <tspan fill="#5ee6a0">SMART OK</tspan></text>
       <text x="26" y="322"><tspan fill="#7cc4ff">sdb     </tspan> TOSHIBA HDWD120          34° 18733 h  <tspan fill="#5ee6a0">SMART OK</tspan></text>
       <text x="26" y="341"><tspan fill="#7cc4ff">sdc     </tspan> <tspan fill="#8f84c4">asleep (not woken)</tspan></text>
@@ -69,16 +69,16 @@
     </g>
     <text class="s s8" x="26" y="389"><tspan fill="#5ee6a0">$</tspan> sudo hdd-agent status        <tspan fill="#6f6699"># next morning, after an hour without internet</tspan></text>
     <g class="s s9">
-      <text x="26" y="408">hdd-agent 1.4.1; PC: workstation; server: https://hdd.example.com/api/v1/report; key: set</text>
+      <text x="26" y="408">hdd-agent 1.5.0; PC: workstation; server: https://hdd.example.com/api/v1/report; key: set</text>
       <text x="26" y="427">last tick: 2026-12-29 10:20; last delivery: 2026-12-29 09:10</text>
       <text x="26" y="446">in spool: <tspan fill="#ffb84d">7</tspan> (oldest 2026-12-29 09:20)</text>
       <text x="26" y="465">last error: 2026-12-29 10:20 <tspan fill="#ff6f7d">code no connection gaierror</tspan></text>
-      <text x="26" y="484">last self-test: 2026-12-28 21:42; every 7 days; excluded: ^nvme</text>
+      <text x="26" y="484">last self-test: 2026-12-28 21:42; every 1 days; excluded: ^nvme</text>
     </g>
     <text class="s s10" x="26" y="513"><tspan fill="#5ee6a0">$</tspan> sudo hdd-agent flush</text>
     <g class="s s11">
-      <text x="26" y="532"><tspan fill="#a99be0">hdd-agent 1.4.1:</tspan> flush: send the spool</text>
-      <text x="26" y="551"><tspan fill="#a99be0">hdd-agent 1.4.1:</tspan> flush: sent 7 to hdd.example.com, <tspan fill="#5ee6a0">spool empty</tspan></text>
+      <text x="26" y="532"><tspan fill="#a99be0">hdd-agent 1.5.0:</tspan> flush: send the spool</text>
+      <text x="26" y="551"><tspan fill="#a99be0">hdd-agent 1.5.0:</tspan> flush: sent 7 to hdd.example.com, <tspan fill="#5ee6a0">spool empty</tspan></text>
     </g>
   </g>
   <g class="s s12">
