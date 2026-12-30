@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
+
+- The short self-test runs once a day (`HDD_SELFTEST_DAYS` is `1` by default, was `7`). After boot it starts on the first
+  tick, in 2 minutes, even if a little less than a day has passed (6 hours of grace, a quarter of the period at most).
+- Self-test messages say that the PC is up: `🟢 workstation is online` above the footer.
+- Dashboards: "Last self-test" turns orange after 2 days and red after 8 (was 8 and 15).
+- An installed agent keeps its `HDD_SELFTEST_DAYS`: run `install.sh --keep-token` again or edit `/etc/hdd-agent.env`.
 
 - README: more pictures (Telegram chat, detailed diagram, terminals with an animated agent session, Grafana dashboard illustrations) and one row of badges; no code changes.
 

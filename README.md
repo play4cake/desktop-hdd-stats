@@ -39,7 +39,7 @@
 
 # 💽 desktop-hdd-stats
 
-The disks of your home PCs in one place: SMART every 10 minutes, a short self-test once a week, a message in Telegram when something goes wrong, the whole history in PostgreSQL and a detailed dashboard in Grafana.
+The disks of your home PCs in one place: SMART every 10 minutes, a short self-test once a day, a message in Telegram when something goes wrong, the whole history in PostgreSQL and a detailed dashboard in Grafana.
 
 - **Agent** on each Linux PC: one Python file, no packages besides `smartmontools`. Every 10 minutes it reads `smartctl --json`, does not wake sleeping disks, and sends the report over HTTPS. If the server can't be reached, reports wait on the disk (about three weeks).
 - **Service** on your server (a container): takes the reports, keeps the history, writes to Telegram and gives metrics to Prometheus.
@@ -94,7 +94,7 @@ desktop-hdd-stats  :8088 reports   :9888 /health /status /metrics
      └─▶ Prometheus ─▶ Grafana (dashboards/desktop-hdd-en.json, -ru.json)
 ```
 
-- The self-test is short (about 2 minutes, the disk keeps working), once in 7 days, 2 minutes after boot. NVMe disks are skipped by default: many of them never finish a self-test while the PC is in use. Their SMART is still read.
+- The self-test is short (about 2 minutes, the disk keeps working), once a day, 2 minutes after boot. NVMe disks are skipped by default: many of them never finish a self-test while the PC is in use. Their SMART is still read.
 - The key of a PC is stored only as SHA-256. Each report has an id: a report repeated from the queue is not counted twice.
 - Metric names are the same as in [smartctl_exporter](https://github.com/prometheus-community/smartctl_exporter) (`smartctl_device_*`), with the label `host` = the PC.
 
@@ -259,7 +259,7 @@ Agent (`/etc/hdd-agent.env`):
 | Setting | Default | |
 |---|---|---|
 | `HDD_URL`, `HDD_HOST`, `HDD_TOKEN` | — | where to send, the name and the key of this PC |
-| `HDD_SELFTEST_DAYS` | `7` | short self-test once in so many days |
+| `HDD_SELFTEST_DAYS` | `1` | short self-test once in so many days |
 | `HDD_SELFTEST_EXCLUDE` | `^nvme` | regular expression of disks without self-test; empty = test all |
 | `HDD_SELFTEST_MIN_UPTIME_S` | `120` | not earlier after boot |
 | `HDD_KERNEL_IO` | `1` | look for disk I/O errors in the kernel log |
@@ -320,7 +320,7 @@ More in [SECURITY.md](SECURITY.md), including how to report a vulnerability.
 
 # 💽 desktop-hdd-stats
 
-Диски домашних ПК в одном месте: SMART каждые 10 минут, короткий самотест раз в неделю, сообщение в Telegram, если что-то не так, вся история в PostgreSQL и подробный дашборд в Grafana.
+Диски домашних ПК в одном месте: SMART каждые 10 минут, короткий самотест раз в сутки, сообщение в Telegram, если что-то не так, вся история в PostgreSQL и подробный дашборд в Grafana.
 
 - **Агент** на каждом ПК с Linux: один файл на Python, кроме `smartmontools` ничего не нужно. Раз в 10 минут читает `smartctl --json`, спящие диски не будит и отправляет отчёт по HTTPS. Если сервер недоступен, отчёты ждут на диске (около трёх недель).
 - **Сервис** на вашем сервере (контейнер): принимает отчёты, хранит историю, пишет в Telegram и отдаёт метрики в Prometheus.
@@ -361,7 +361,7 @@ More in [SECURITY.md](SECURITY.md), including how to report a vulnerability.
 Подписи на схеме — по-английски, текстом она есть [в английской части](#en-how). Коротко:
 
 - ПК → очередь на диске → `POST https://hdd.example.com/api/v1/report` → обратный прокси с TLS (есть пример для Caddy: открыт только приём, остальное 404) → сервис `:8088` → PostgreSQL, Telegram (очередь с повторами), `/metrics` на `:9888` → Prometheus → Grafana.
-- Самотест короткий (около 2 минут, диск продолжает работать), раз в 7 дней, через 2 минуты после включения. NVMe по умолчанию пропускаются: многие из них не завершают самотест, пока ПК занят. SMART у них всё равно читается.
+- Самотест короткий (около 2 минут, диск продолжает работать), раз в сутки, через 2 минуты после включения. NVMe по умолчанию пропускаются: многие из них не завершают самотест, пока ПК занят. SMART у них всё равно читается.
 - Ключ ПК хранится только как SHA-256. У каждого отчёта свой id: повтор из очереди не считается дважды.
 - Метрики названы как у [smartctl_exporter](https://github.com/prometheus-community/smartctl_exporter) (`smartctl_device_*`), с меткой `host` = ПК.
 

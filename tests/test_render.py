@@ -38,6 +38,7 @@ class RenderTest(unittest.TestCase):
         t = R.selftest_done("desktop-1", "short", rows, NOW, NOW)
         self.assertTrue(t.startswith("✅ <b>SMART: short self-test — 6/6 passed</b>"))
         self.assertTrue(t.endswith(f"<i>{SIGN} · desktop-1 · short-report · 01:17</i>"))
+        self.assertIn("</pre>\n🟢 desktop-1 is online\n<i>", t)
         self.assertNotIn("🕓", t)
 
     def test_selftest_done_problems_and_late(self):
@@ -50,6 +51,7 @@ class RenderTest(unittest.TestCase):
 
     def test_selftest_started(self):
         t = R.selftest_started("desktop-1", "short", NOW, 2, 5, ["sda", "sdb"], [("nvme0n1", "excluded (NVMe)")], NOW)
+        self.assertIn("\n🟢 desktop-1 is online\n<i>", t)
         self.assertIn("▶️ <b>SMART: short self-test running</b>", t)
         self.assertIn("01:17 → ~01:19 · result ~01:22", t)
         self.assertIn("⏭ nvme0n1 — excluded (NVMe)", t)

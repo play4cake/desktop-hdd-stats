@@ -50,7 +50,7 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(c.exclude, "^nvme")
         self.assertTrue(c.ready())
 
-    def test_tick_starts_weekly_selftest(self):
+    def test_tick_starts_daily_selftest(self):
         self.a.cmd_tick(self.conf())
         self.assertEqual(len(self.posted), 1)
         p = self.posted[0]
@@ -86,9 +86,24 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(ev["type"], "selftest_done")
         self.assertEqual(ev["results"][0]["state"], "done")
         self.assertTrue(ev["results"][0]["passed"])
-        # fourth tick: a week has not passed -> no self-test
+        # fourth tick: a day has not passed -> no self-test
         self.a.cmd_tick(self.conf())
         self.assertEqual(self.posted[3]["events"], [])
+
+    def test_selftest_due_daily(self):
+        c, now, h = self.conf(), 1_800_000_000.0, 3600
+        self.assertEqual(c.selftest_days, 1)
+
+        def due(ago_h, up_h):
+            return self.a.selftest_due({"last_selftest_at": now - ago_h * h}, now, c, up_h * h)
+        self.assertFalse(due(23, 30))          # 30 h up, the last test 23 h ago
+        self.assertTrue(due(24, 30))
+        self.assertTrue(due(23, 0.04))         # booted 2 min ago, a bit earlier than yesterday
+        self.assertFalse(due(12, 0.04))        # a reboot in the evening of the same day
+        self.assertTrue(self.a.selftest_due({}, now, c, 120))
+        c.selftest_days = 7
+        self.assertFalse(due(6 * 24, 0.04))
+        self.assertTrue(due(7 * 24 - 5, 0.04))
 
     def test_selftest_results_hours_wrap(self):
         # older disks log self-test hours in 16 bits: 70000 h is 4464 in the log

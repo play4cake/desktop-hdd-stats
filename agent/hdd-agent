@@ -5,11 +5,11 @@ Sends gzip JSON reports to the server (HDD_URL, Bearer key of this PC). The PC n
 If the server is unreachable, reports wait in an on-disk spool and are delivered when it is back.
 
 Commands:
-  tick          SMART snapshot of every disk; a short self-test every HDD_SELFTEST_DAYS (7) days; send the spool.
+  tick          SMART snapshot of every disk; a short self-test every HDD_SELFTEST_DAYS (1) days; send the spool.
                 Timer: 2 min after boot, then every 10 min.
   smartd-event  called by smartd (/etc/smartmontools/run.d/30-hdd-agent): spool the event and send it now.
   flush         send the spool.
-  selftest-now  start a short self-test now (without waiting a week).
+  selftest-now  start a short self-test now (without waiting until it is due).
   status        spool, self-test and settings (without the key).
   print         read the disks and print a table, send nothing.
   version, --version   print "hdd-agent X.Y.Z".
@@ -34,7 +34,7 @@ import urllib.request
 import uuid
 
 # The same version as the server (hddstats/__init__.py); tests/test_version.py checks that they match.
-VERSION = "1.4.1"
+VERSION = "1.5.0"
 NAME = "hdd-agent"
 # HDD_AGENT_* overrides are for tests
 CONF = os.environ.get("HDD_AGENT_CONF", "/etc/hdd-agent.env")
@@ -48,6 +48,7 @@ SPOOL_MAX_BYTES = 64 << 20
 REJECTED_KEEP = 20
 HTTP_TIMEOUT = 20
 FLUSH_BUDGET_S = 90                # one spool flush takes no longer than this (the timer must not hang)
+SELFTEST_BOOT_GRACE_S = 6 * 3600   # the first self-test after boot may run this much earlier
 SELFTEST_EXTRA_MIN = 30            # result is due by test time + this, otherwise "did not finish"
 # large parts of the smartctl output the server does not need: stripped before sending
 BULKY = ("ata_sct_temperature_history", "ata_log_directory", "nvme_power_states", "nvme_optional_admin_commands",
@@ -82,7 +83,7 @@ class Conf:
         self.url = env.get("HDD_URL", "")
         self.host = env.get("HDD_HOST", "")
         self.token = env.get("HDD_TOKEN", "")
-        self.selftest_days = float(env.get("HDD_SELFTEST_DAYS", "7") or 7)
+        self.selftest_days = float(env.get("HDD_SELFTEST_DAYS", "1") or 1)
         # some NVMe drives never finish a self-test under desktop load, so NVMe is excluded by default
         self.exclude = env.get("HDD_SELFTEST_EXCLUDE", "^nvme")
         self.min_uptime = int(env.get("HDD_SELFTEST_MIN_UPTIME_S", "120") or 120)
@@ -256,8 +257,14 @@ def latest_log_entry(j):
 
 
 # --- self-test ------------------------------------------------------------------------------------------------
-def selftest_due(st, now, conf):
-    return now - float(st.get("last_selftest_at") or 0) >= conf.selftest_days * 86400
+def selftest_due(st, now, conf, uptime=None):
+    # If the PC was booted after the last self-test, the period is shorter by the grace (a quarter at most):
+    # switched on at 10:00 yesterday and at 9:00 today, the test still runs right after boot.
+    need = conf.selftest_days * 86400
+    last = float(st.get("last_selftest_at") or 0)
+    if uptime is not None and now - uptime > last:
+        need -= min(SELFTEST_BOOT_GRACE_S, need / 4)
+    return now - last >= need
 
 
 def schedule_check(seconds):
@@ -503,7 +510,7 @@ def cmd_tick(conf, force_selftest=False):
                 events.append({"type": "selftest_done", "kind": pend["kind"], "started_at": pend["started_at"],
                                "results": selftest_results(pend, disks, running), "next_at": nxt})
                 st.pop("pending_selftest", None)
-        elif (force_selftest or selftest_due(st, now, conf)) and uptime >= conf.min_uptime:
+        elif (force_selftest or selftest_due(st, now, conf, uptime)) and uptime >= conf.min_uptime:
             ev = start_selftest(disks, conf, st, now, boot_id)
             if ev:
                 events.append(ev)

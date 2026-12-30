@@ -103,7 +103,7 @@ class AgentLogTest(unittest.TestCase):
         ev = self.posted[1]["events"][0]
         self.assertEqual(ev["type"], "selftest_done")
         st = self.a.load_state()
-        self.assertAlmostEqual(ev["next_at"], st["last_selftest_at"] + 7 * 86400, places=3)
+        self.assertAlmostEqual(ev["next_at"], st["last_selftest_at"] + 86400, places=3)
         # reports of agent 1.4.0 are still format v1, the server takes them (agent = the project version)
         now = datetime.now(timezone.utc)
         for p in self.posted:

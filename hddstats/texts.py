@@ -129,6 +129,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "todo_kernel_log": "log: journalctl -k",
         "kernel_quiet": "(the next such message comes no earlier than in {min} min)",
         "selftest_next": "next self-test ~{when}",
+        "pc_online": "🟢 {host} is online",
     },
     "ru": {
         "kind_short": "короткий",
@@ -239,6 +240,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "todo_kernel_log": "журнал: journalctl -k",
         "kernel_quiet": "(следующее такое сообщение — не раньше чем через {min} мин)",
         "selftest_next": "следующий самотест ~{when}",
+        "pc_online": "🟢 {host} онлайн",
     },
 }
 
